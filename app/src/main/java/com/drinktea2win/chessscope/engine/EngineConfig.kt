@@ -35,7 +35,8 @@ data class EngineAnalysis(
     val scoreCentipawns: Int?,
     val mateIn: Int?,
     val principalVariation: List<String>,
-    val requestId: Long = 0L
+    val requestId: Long = 0L,
+    val multiPv: Int = 1
 )
 
 data class EngineBestMove(
