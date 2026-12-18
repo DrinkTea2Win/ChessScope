@@ -6,7 +6,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 
 - Kotlin Android application scaffold.
 - User-started, draggable floating overlay panel with an explicit Android overlay-permission flow and a capture-stop control.
-- Explicit MediaProjection consent flow and a mediaProjection foreground service. Frames are reduced to a 64×64 luminance grid and checked locally for an 8×8 alternating light/dark pattern; the estimated board rectangle is shown in the capture notification. Frames are immediately released, and no screenshots are saved or uploaded. This heuristic locator does not recognize pieces or guarantee correct detection.
+- Explicit MediaProjection consent flow and a mediaProjection foreground service. Frames are reduced to a 64×64 luminance grid and checked locally for an 8×8 alternating light/dark pattern. When a board is found, the app extracts 64 per-square luminance descriptors (mean, variation and centre-to-edge contrast); the estimated board rectangle and processed-cell status appear in the capture notification. Frames are immediately released, and no screenshots are saved or uploaded. This heuristic locator and feature extractor do not identify chess pieces or guarantee correct detection.
 - FEN-driven chessboard view with Unicode chess pieces.
 - Manual FEN entry, syntax validation, and board preview.
 - Three analysis modes: Fast, Fast + Deep, and Deep.
@@ -18,7 +18,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 - Interactive PV replay: step forward/backward through the engine's predicted move sequence and switch between candidate lines; the board updates to each resulting position.
 - FEN position replay handles ordinary moves, captures, en passant, castling, promotion, castling rights, and move counters.
 - Pre-connection controls for engine Threads, Hash memory, and number of candidate variations.
-- Unit tests for FEN validation, analysis planning, and PV position replay.
+- Unit tests for FEN validation, analysis planning, PV position replay, board-region localization, and per-square feature extraction.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
 
 ## Required before a real engine analysis
@@ -37,7 +37,7 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- User-adjustable board-region calibration and chess-piece recognition from captured frames.
+- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. The current per-square descriptors are only low-level visual features, not piece labels.
 - FEN generation from recognized board positions.
 - Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
