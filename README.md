@@ -37,7 +37,7 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. Tested coordinate mappers convert both detected screen-relative cells and normalized display points inside a board rectangle into algebraic squares for either white-at-bottom or black-at-bottom orientation. Point mapping is a tested foundation only; neither mapper is connected to live capture or FEN generation. Current occupancy and side-color estimates are experimental and do not classify piece types.
+- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. Tested coordinate mappers convert both detected screen-relative cells and normalized display points inside a board rectangle into algebraic squares for either of two orientations: White at the bottom or White at the top. When the board is flipped, both file and rank directions are reversed. Point mapping is a tested foundation only; neither mapper is connected to live capture or FEN generation. Current occupancy and side-color estimates are experimental and do not classify piece types.
 - Semantic board-position model with 12 style-independent piece labels, explicit unknown-square state, and conservative placement-FEN encoding that refuses incomplete or low-confidence recognition. This is a safety boundary for future vision backends, not a visual piece recognizer.
 - Visual piece recognition from captured frames and full FEN generation (including side-to-move and castling/en-passant metadata).
 - Connecting overlay controls to live analysis output.
