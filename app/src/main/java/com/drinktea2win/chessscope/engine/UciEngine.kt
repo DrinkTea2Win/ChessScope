@@ -108,20 +108,21 @@ class UciEngine(
      * before a new position/search is started. Queue the replacement search
      * instead of sending "position" while the previous search is still active.
      */
-    private fun scheduleSearch(commands: List<String>) {
+    private fun scheduleSearch(request: SearchRequest) {
         if (searching) {
-            pendingSearchCommands = commands
+            pendingSearch = request
             send("stop")
         } else {
-            launchSearch(commands)
+            launchSearch(request)
         }
     }
 
-    private fun launchSearch(commands: List<String>) {
+    private fun launchSearch(request: SearchRequest) {
         // Mark the search active before writing commands; a very fast engine
         // may emit bestmove immediately on another thread.
         searching = true
-        commands.forEach(::send)
+        activeRequestId = request.requestId
+        request.commands.forEach(::send)
     }
 
     private fun send(command: String) {
@@ -147,9 +148,9 @@ class UciEngine(
                 val parts = line.split(Regex("\\s+"))
                 val move = parts.getOrNull(1) ?: return
                 val ponder = if (parts.getOrNull(2) == "ponder") parts.getOrNull(3) else null
-                listener.onBestMove(EngineBestMove(move, ponder))
-                val queued = pendingSearchCommands
-                pendingSearchCommands = null
+                listener.onBestMove(EngineBestMove(move, ponder, activeRequestId))
+                val queued = pendingSearch
+                pendingSearch = null
                 if (queued != null && !closed.get()) launchSearch(queued)
             }
             line.startsWith("id ") || line.startsWith("option ") -> listener.onInfo(line)
