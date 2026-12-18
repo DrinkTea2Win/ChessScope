@@ -71,7 +71,10 @@ class PieceSideEstimator(
             occupancy.map { it.file to it.rank }.toSet().size == 64 &&
             occupancy.all { it.file in 0..7 && it.rank in 0..7 }
 
-    private fun brightness(feature: RgbSquareFeature): Double =\n        (feature.meanRed * 299.0 + feature.meanGreen * 587.0 + feature.meanBlue * 114.0) / 1000.0\n\n    private fun median(values: List<Double>): Double {
+    private fun brightness(feature: RgbSquareFeature): Double =
+        (feature.meanRed * 299.0 + feature.meanGreen * 587.0 + feature.meanBlue * 114.0) / 1000.0
+
+    private fun median(values: List<Double>): Double {
         val sorted = values.sorted()
         val middle = sorted.size / 2
         return (sorted[middle - 1] + sorted[middle]) / 2.0
