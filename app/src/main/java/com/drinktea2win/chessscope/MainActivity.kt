@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.drinktea2win.chessscope.chess.FenValidator
+import com.drinktea2win.chessscope.chess.PvReplay
 import com.drinktea2win.chessscope.engine.AnalysisMode
 import com.drinktea2win.chessscope.engine.AnalysisPlanner
 import com.drinktea2win.chessscope.engine.EngineAnalysis
@@ -34,6 +35,13 @@ class MainActivity : Activity() {
     private var selectedHashMb = 64
     private var selectedMultiPv = 3
     private val currentVariations = sortedMapOf<Int, EngineAnalysis>()
+    private var selectedPv = 1
+    private var pvSteps = emptyList<PvReplay.Step>()
+    private var pvIndex = 0
+    private lateinit var pvStatus: TextView
+    private lateinit var previousPvButton: Button
+    private lateinit var nextPvButton: Button
+    private lateinit var pvLineButton: Button
     private lateinit var settingsButtons: List<Button>
 
     private lateinit var boardView: ChessBoardView
@@ -174,6 +182,42 @@ class MainActivity : Activity() {
         }
         root.addView(analysisOutput, matchWrap())
 
+        root.addView(label("Просмотр продолжения"), matchWrap())
+        pvStatus = TextView(this).apply {
+            text = "После анализа здесь появится последовательность ходов."
+            textSize = 14f
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        root.addView(pvStatus, matchWrap())
+        val pvControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        previousPvButton = Button(this).apply {
+            text = "← Назад"
+            isEnabled = false
+            setOnClickListener { showPvStep(pvIndex - 1) }
+        }
+        pvLineButton = Button(this).apply {
+            text = "Вариант: 1"
+            isEnabled = false
+            setOnClickListener {
+                val available = currentVariations.keys.toList()
+                if (available.isNotEmpty()) {
+                    val currentPosition = available.indexOf(selectedPv).coerceAtLeast(-1)
+                    selectedPv = available[(currentPosition + 1) % available.size]
+                    pvIndex = 0
+                    renderPvReplay()
+                }
+            }
+        }
+        nextPvButton = Button(this).apply {
+            text = "Вперёд →"
+            isEnabled = false
+            setOnClickListener { showPvStep(pvIndex + 1) }
+        }
+        pvControls.addView(previousPvButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        pvControls.addView(pvLineButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        pvControls.addView(nextPvButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        root.addView(pvControls, matchWrap())
+
         setContentView(scroll)
         boardView.setFen(startFen)
     }
@@ -279,6 +323,13 @@ class MainActivity : Activity() {
         val first = stages.first()
         remainingStages = stages.drop(1).toMutableList()
         currentVariations.clear()
+        selectedPv = 1
+        pvSteps = emptyList()
+        pvIndex = 0
+        pvStatus.text = "Анализ выполняется…"
+        previousPvButton.isEnabled = false
+        nextPvButton.isEnabled = false
+        pvLineButton.isEnabled = false
         analysisOutput.text = "Анализ выполняется…"
         engine?.analyzeFenForTime(fen, first.timeLimitMs, analysisRequestId)
     }
@@ -306,6 +357,38 @@ class MainActivity : Activity() {
                 "${info.multiPv}. $score | глубина $depth\n$moves"
             }
         analysisOutput.text = lines.joinToString("\n\n")
+        if (selectedPv !in currentVariations) selectedPv = currentVariations.firstKey()
+        pvLineButton.text = "Вариант: $selectedPv"
+        pvLineButton.isEnabled = currentVariations.size > 1
+        val selected = currentVariations[selectedPv]
+        if (selected != null) {
+            val rebuilt = PvReplay.replay(fen, selected.principalVariation)
+            if (rebuilt.isNotEmpty()) {
+                pvSteps = rebuilt
+                pvIndex = pvIndex.coerceIn(0, pvSteps.lastIndex)
+                renderPvReplay()
+            }
+        }
+    }
+
+    private fun showPvStep(index: Int) {
+        if (pvSteps.isEmpty()) return
+        pvIndex = index.coerceIn(0, pvSteps.lastIndex)
+        renderPvReplay()
+    }
+
+    private fun renderPvReplay() {
+        if (pvSteps.isEmpty()) return
+        val step = pvSteps[pvIndex]
+        boardView.setFen(step.fen)
+        val moveNumber = (analyzedFen.split(" ").getOrNull(5)?.toIntOrNull() ?: 1) + (pvIndex / 2)
+        val side = if (pvIndex % 2 == 1) "Белые" else "Чёрные"
+        val moveText = step.move?.let { "Последний ход: $side $it" } ?: "Начальная позиция"
+        pvStatus.text = "$moveText\nПозиция $pvIndex из ${pvSteps.lastIndex} | номер хода $moveNumber"
+        previousPvButton.isEnabled = pvIndex > 0
+        nextPvButton.isEnabled = pvIndex < pvSteps.lastIndex
+        pvLineButton.text = "Вариант: $selectedPv"
+        pvLineButton.isEnabled = currentVariations.size > 1
     }
 
     private fun updateBoardFromInput() {
