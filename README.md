@@ -2,43 +2,60 @@
 
 ChessScope is an Android application for offline chess analysis and training, powered by a local Stockfish engine.
 
-## Current implementation
+## Implemented foundation
 
-- Android/Kotlin application scaffold.
-- UCI process adapter with engine handshake, options, FEN input, depth/time searches, analysis output parsing, and search cancellation.
-- Queued replacement searches: a new position waits for the previous UCI search to finish before it is sent.
-- Engine configuration for Threads, Hash, and MultiPV (1, 2, 3, 5, or 10).
-- Analysis-mode planner for Fast, Fast + Deep, and Deep modes, with conservative low-end-device budgets.
-- FEN syntax validator with unit tests.
-- Asset installer that selects a packaged executable for the device ABI.
+- Kotlin Android application scaffold.
+- FEN-driven chessboard view with Unicode chess pieces.
+- Manual FEN entry, syntax validation, and board preview.
+- Three analysis modes: Fast, Fast + Deep, and Deep.
+- UCI process adapter: engine handshake, Threads/Hash/MultiPV options, FEN input, timed/depth searches, evaluation/PV parsing, and search cancellation.
+- Queued replacement searches so a new board position is not sent while the previous UCI search is still stopping.
+- Engine asset installer with Android ABI selection.
+- Evaluation display normalized to White's perspective.
+- Unit tests for FEN validation and analysis planning.
+- GitHub Actions workflow for Android unit tests and debug APK assembly.
 
-## Not yet implemented
+## Required before a real engine analysis
 
-- Stockfish executable binaries are **not included**. Add a compatible build under `app/src/main/assets/stockfish/<ABI>/stockfish` (for example `arm64-v8a/stockfish`) before engine startup can work.
-- The engine adapter is not yet connected to the application screen.
-- Board recognition, automatic board-change detection, screen capture, and overlay UI are not implemented.
-- Move-quality labels are not implemented; these require comparing evaluations across consecutive positions and accounting for whose turn it is.
+Stockfish executable binaries are **not included yet**. Add a compatible, properly licensed Android build under:
 
-## Build
-
-Open the project in Android Studio and sync Gradle. Run local unit tests with:
-
-```bash
-./gradlew test
+```
+app/src/main/assets/stockfish/<ABI>/stockfish
 ```
 
-A Gradle wrapper is not yet committed, so use an installed Gradle/Android Studio wrapper setup to run the task.
+For example: `app/src/main/assets/stockfish/arm64-v8a/stockfish`.
+
+The app currently reports a clear missing-binary error if this asset is absent. The UCI adapter is connected to the screen, but it cannot calculate moves until a compatible executable is packaged.
+
+## Not implemented yet
+
+- Automatic board recognition from screenshots or camera images.
+- Screen capture and floating overlay.
+- Interactive move input on the board.
+- Move-quality labels (brilliant, good, inaccuracy, mistake, blunder).
+- User controls for Threads, Hash, and number of principal variations.
+
+## Build and test
+
+The GitHub Actions workflow runs:
+
+```bash
+gradle :app:testDebugUnitTest
+gradle :app:assembleDebug
+```
+
+Locally, open the project in Android Studio and sync Gradle. A Gradle wrapper has not yet been committed.
 
 ## Principles and scope
 
 - Offline-first; no account or server is required for analysis.
 - Keep the engine process alive between position updates.
 - Stop obsolete searches before analyzing a new position.
-- Adapt search workload to device capability and thermal limits.
-- Designed for offline analysis, training, and reviewing games, not concealed assistance in live online games against other people.
+- Use conservative search budgets on lower-end devices.
+- Intended for offline analysis, training, and reviewing games, not concealed assistance in live online games against other people.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
-**Status:** early development. The engine integration foundation is in place, but the application is not yet a usable chess analyzer until a compatible Stockfish binary is packaged and the engine is connected to the UI.
+**Status:** early development. The app now has a manual-FEN analysis screen and a Stockfish connection path, but a Stockfish Android binary is still required before real analysis can run.
