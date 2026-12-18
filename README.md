@@ -37,8 +37,8 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- Automatic board recognition from screenshots or camera images.
-- Board-region calibration and chess-piece recognition from captured frames.
+- Interactive board-region calibration UI and chess-piece recognition from captured frames.
+- FEN generation from recognized board positions.
 - Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
 - Move-quality labels (brilliant, good, inaccuracy, mistake, blunder).
