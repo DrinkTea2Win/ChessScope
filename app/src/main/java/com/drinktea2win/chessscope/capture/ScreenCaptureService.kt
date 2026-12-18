@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -42,6 +43,10 @@ class ScreenCaptureService : Service() {
     private val pieceSideEstimator = PieceSideEstimator()
     private val boardOrientationEstimator = BoardOrientationEstimator()
     private val boardOrientationTracker = BoardOrientationTracker()
+    private val coordinateOcr = BoardCoordinateOcr()
+    private val coordinateLabelEstimator = BoardCoordinateLabelEstimator()
+    private var ocrInFlight = false
+    private var lastOcrAt = 0L
     private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
@@ -129,12 +134,45 @@ class ScreenCaptureService : Service() {
                             null
                         }
                         val orientationEstimate = sideHints?.let { boardOrientationEstimator.estimate(it) }
-                        val orientation = if (orientationEstimate != null) {
+                        val sideOrientation = if (orientationEstimate != null) {
                             boardOrientationTracker.update(orientationEstimate)
-                        } else {
-                            boardOrientationTracker.reset()
-                            null
-                        }
+                        } else null
+                        val ocrOrientation = if (detection != null && !ocrInFlight &&
+                            now - lastOcrAt >= OCR_INTERVAL_MS
+                        ) {
+                            val bitmap = frame.toRgbaBitmap()
+                            if (bitmap != null) {
+                                ocrInFlight = true
+                                lastOcrAt = now
+                                coordinateOcr.recognize(bitmap, detection.region)
+                                    .addOnCompleteListener { task ->
+                                        try {
+                                            val labels = if (task.isSuccessful) task.result else emptyList()
+                                            val detectedOrientation = coordinateLabelEstimator.estimate(labels)
+                                            if (detectedOrientation != null) {
+                                                val stable = boardOrientationTracker.update(
+                                                    BoardOrientationEstimate(
+                                                        orientation = detectedOrientation,
+                                                        confidence = 1.0,
+                                                        topWhiteHints = 0,
+                                                        bottomWhiteHints = 0,
+                                                        topBlackHints = 0,
+                                                        bottomBlackHints = 0
+                                                    )
+                                                )
+                                                if (stable != null) {
+                                                    updateCaptureNotification("Координаты распознаны: " +
+                                                        if (stable == BoardOrientation.WHITE_AT_TOP) "белые сверху" else "белые снизу")
+                                                }
+                                            }
+                                        } finally {
+                                            bitmap.recycle()
+                                            ocrInFlight = false
+                                        }
+                                    }
+                            } else null
+                        } else null
+                        val orientation = ocrOrientation ?: sideOrientation
                         val boardChange = if (rgbFeatures != null) {
                             boardChangeTracker.update(rgbFeatures)
                         } else {
@@ -186,6 +224,28 @@ class ScreenCaptureService : Service() {
             workerHandler
         )
         if (virtualDisplay == null) stopCapture()
+    }
+
+    private fun android.media.Image.toRgbaBitmap(): Bitmap? {
+        if (planes.isEmpty() || width <= 0 || height <= 0) return null
+        val plane = planes[0]
+        if (plane.pixelStride < 4 || plane.rowStride <= 0) return null
+        val buffer = plane.buffer
+        val pixels = IntArray(width * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val offset = y * plane.rowStride + x * plane.pixelStride
+                if (offset < 0 || offset + 2 >= buffer.limit()) return null
+                val red = buffer.get(offset).toInt() and 0xff
+                val green = buffer.get(offset + 1).toInt() and 0xff
+                val blue = buffer.get(offset + 2).toInt() and 0xff
+                val alpha = if (plane.pixelStride >= 4) buffer.get(offset + 3).toInt() and 0xff else 0xff
+                pixels[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+            }
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            it.setPixels(pixels, 0, width, 0, 0, width, height)
+        }
     }
 
     private fun createNotificationChannel() {
@@ -242,6 +302,7 @@ class ScreenCaptureService : Service() {
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { imageReader?.close() }
         imageReader = null
+        runCatching { coordinateOcr.close() }
         workerThread?.quitSafely()
         workerThread = null
         workerHandler = null
@@ -267,5 +328,6 @@ class ScreenCaptureService : Service() {
         private const val CHANNEL_ID = "chessscope_capture"
         private const val NOTIFICATION_ID = 4201
         private const val MIN_BOARD_CONFIDENCE = 0.30
+        private const val OCR_INTERVAL_MS = 2_500L
     }
 }
