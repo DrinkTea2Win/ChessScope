@@ -24,8 +24,8 @@ import android.view.WindowManager
 /**
  * Explicitly user-consented screen capture.
  *
- * Frames are currently acquired and immediately released. No screenshots are
- * saved, uploaded, or analyzed yet; this is the capture pipeline foundation.
+ * Frames are reduced to a small luminance grid for local board localization,
+ * then immediately released. No screenshots are saved or uploaded.
  */
 class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
