@@ -42,7 +42,8 @@ class ScreenCaptureService : Service() {
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private val pieceSideEstimator = PieceSideEstimator()
     private val boardOrientationEstimator = BoardOrientationEstimator()
-    private val boardOrientationTracker = BoardOrientationTracker()
+    private val sideOrientationTracker = BoardOrientationTracker()
+    private val ocrOrientationTracker = BoardOrientationTracker()
     private val coordinateOcr = BoardCoordinateOcr()
     private val coordinateLabelEstimator = BoardCoordinateLabelEstimator()
     private var ocrInFlight = false
@@ -135,7 +136,7 @@ class ScreenCaptureService : Service() {
                         }
                         val orientationEstimate = sideHints?.let { boardOrientationEstimator.estimate(it) }
                         val sideOrientation = if (orientationEstimate != null) {
-                            boardOrientationTracker.update(orientationEstimate)
+                            sideOrientationTracker.update(orientationEstimate)
                         } else null
                         val ocrOrientation = if (detection != null && !ocrInFlight &&
                             now - lastOcrAt >= OCR_INTERVAL_MS
@@ -144,30 +145,38 @@ class ScreenCaptureService : Service() {
                             if (bitmap != null) {
                                 ocrInFlight = true
                                 lastOcrAt = now
+                                val callbackHandler = workerHandler
                                 coordinateOcr.recognize(bitmap, detection.region)
                                     .addOnCompleteListener { task ->
-                                        try {
-                                            val labels = if (task.isSuccessful) task.result else emptyList()
-                                            val detectedOrientation = coordinateLabelEstimator.estimate(labels)
-                                            if (detectedOrientation != null) {
-                                                val stable = boardOrientationTracker.update(
-                                                    BoardOrientationEstimate(
-                                                        orientation = detectedOrientation,
-                                                        confidence = 1.0,
-                                                        topWhiteHints = 0,
-                                                        bottomWhiteHints = 0,
-                                                        topBlackHints = 0,
-                                                        bottomBlackHints = 0
-                                                    )
+                                        val labels = if (task.isSuccessful) {
+                                            runCatching { task.result }.getOrDefault(emptyList())
+                                        } else {
+                                            emptyList()
+                                        }
+                                        val detectedOrientation = coordinateLabelEstimator.estimate(labels)
+                                        bitmap.recycle()
+                                        callbackHandler?.post {
+                                            ocrInFlight = false
+                                            if (!stopping) {
+                                                val stable = ocrOrientationTracker.update(
+                                                    detectedOrientation?.let {
+                                                        BoardOrientationEstimate(
+                                                            orientation = it,
+                                                            confidence = 1.0,
+                                                            topWhiteHints = 0,
+                                                            bottomWhiteHints = 0,
+                                                            topBlackHints = 0,
+                                                            bottomBlackHints = 0
+                                                        )
+                                                    }
                                                 )
                                                 if (stable != null) {
-                                                    updateCaptureNotification("Координаты распознаны: " +
-                                                        if (stable == BoardOrientation.WHITE_AT_TOP) "белые сверху" else "белые снизу")
+                                                    updateCaptureNotification(
+                                                        "Координаты распознаны: " +
+                                                            if (stable == BoardOrientation.WHITE_AT_TOP) "белые сверху" else "белые снизу"
+                                                    )
                                                 }
                                             }
-                                        } finally {
-                                            bitmap.recycle()
-                                            ocrInFlight = false
                                         }
                                     }
                             } else null
