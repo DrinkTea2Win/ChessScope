@@ -125,7 +125,6 @@ class ScreenCaptureService : Service() {
                             val uncertain = occupancy.count {
                                 it.occupancy == SquareOccupancy.UNCERTAIN
                             }
-                            val colorVariation = rgbFeatures.map { it.meanChroma }.average()
                             "Доска %.0f%%; RGB 64; кандидаты: $possiblePieces, сомн.: $uncertain"
                                 .format(detection.confidence * 100.0)
                         } else {
