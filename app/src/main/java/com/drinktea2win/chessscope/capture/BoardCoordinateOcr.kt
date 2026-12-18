@@ -1,7 +1,6 @@
 package com.drinktea2win.chessscope.capture
 
 import android.graphics.Bitmap
-import android.graphics.Rect
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
