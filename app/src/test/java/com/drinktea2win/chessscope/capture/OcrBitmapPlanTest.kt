@@ -3,6 +3,7 @@ package com.drinktea2win.chessscope.capture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.nio.ByteBuffer
 
 class OcrBitmapPlanTest {
     @Test
@@ -57,4 +58,19 @@ class OcrBitmapPlanTest {
         assertNull(OcrBitmapPlan.byteOffset(0, -1, 16, 0, 4, 80))
         assertNull(OcrBitmapPlan.byteOffset(0, 0, 16, 0, 4, 3))
     }
+    @Test
+    fun decodesRgbaBytesIntoArgbInteger() {
+        val buffer = ByteBuffer.wrap(byteArrayOf(0x12, 0x34, 0x56, 0x78))
+        assertEquals(0x78123456, OcrBitmapPlan.readArgb(buffer, 0))
+    }
+
+    @Test
+    fun decoderHonorsBufferPositionAndRejectsIncompletePixel() {
+        val buffer = ByteBuffer.wrap(byteArrayOf(0, 0x11, 0x22, 0x33, 0x44))
+        buffer.position(1)
+        assertEquals(0x44112233, OcrBitmapPlan.readArgb(buffer, 1))
+        assertNull(OcrBitmapPlan.readArgb(buffer, 2))
+        assertNull(OcrBitmapPlan.readArgb(buffer, 0))
+    }
+
 }
