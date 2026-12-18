@@ -108,6 +108,7 @@ class ScreenCaptureService : Service() {
                         lastDetectionAt = now
                         val grid = frameSampler.sampleLumaGrid(frame)
                         val detection = grid?.let { boardDetector.detect(it) }
+                            ?.takeIf { it.confidence >= MIN_BOARD_CONFIDENCE }
                         val squareFeatures = if (grid != null && detection != null) {
                             squareFeatureExtractor.extract(grid, detection.region)
                         } else {
@@ -251,5 +252,6 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         private const val CHANNEL_ID = "chessscope_capture"
         private const val NOTIFICATION_ID = 4201
+        private const val MIN_BOARD_CONFIDENCE = 0.30
     }
 }
