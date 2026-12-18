@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private var engineConfigured = false
     private var selectedMode = AnalysisMode.FAST
     private var remainingStages: MutableList<SearchStage> = mutableListOf()
+    private var analysisRequestId = 0L
+    private var analyzedFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
     private lateinit var boardView: ChessBoardView
     private lateinit var fenInput: EditText
@@ -177,30 +179,38 @@ class MainActivity : Activity() {
                 }
 
                 override fun onAnalysis(analysis: EngineAnalysis) = runOnUiThread {
-                    showAnalysis(analysis)
+                    if (analysis.requestId == analysisRequestId) showAnalysis(analysis, analyzedFen)
                 }
 
                 override fun onBestMove(bestMove: EngineBestMove) = runOnUiThread {
+                    if (bestMove.requestId != analysisRequestId) return@runOnUiThread
                     analysisOutput.append("\nЛучший ход: ${bestMove.move}")
                     if (remainingStages.isNotEmpty()) {
                         val next = remainingStages.removeAt(0)
                         analysisOutput.append("\nУглубление анализа…")
-                        engine?.analyzeFenForTime(currentFen(), next.timeLimitMs)
+                        engine?.analyzeFenForTime(analyzedFen, next.timeLimitMs, analysisRequestId)
                     }
                 }
 
                 override fun onError(error: String) = runOnUiThread {
+                    engineReady = false
+                    remainingStages.clear()
                     engineStatus.text = "Ошибка Stockfish: $error"
-                    startButton.isEnabled = true
                     analyzeButton.isEnabled = false
+                    analysisOutput.text = "Движок завершился с ошибкой. Можно подключить его повторно."
                 }
 
                 override fun onClosed() = runOnUiThread {
                     engineReady = false
+                    engine = null
+                    engineConfigured = false
+                    remainingStages.clear()
                     analyzeButton.isEnabled = false
-                    engineStatus.text = "Stockfish остановлен"
-                    startButton.isEnabled = true
-                    startButton.text = "Подключить Stockfish"
+                    if (!isFinishing) {
+                        engineStatus.text = "Stockfish остановлен"
+                        startButton.isEnabled = true
+                        startButton.text = "Подключить Stockfish"
+                    }
                 }
             })
             engine?.start()
@@ -220,6 +230,8 @@ class MainActivity : Activity() {
         }
 
         val fen = validation.normalizedFen
+        analysisRequestId++
+        analyzedFen = fen
         fenInput.setText(fen)
         boardView.setFen(fen)
         val lowEnd = Runtime.getRuntime().availableProcessors() <= 4
@@ -227,7 +239,7 @@ class MainActivity : Activity() {
         val first = stages.first()
         remainingStages = stages.drop(1).toMutableList()
         analysisOutput.text = "Анализ выполняется…"
-        engine?.analyzeFenForTime(fen, first.timeLimitMs)
+        engine?.analyzeFenForTime(fen, first.timeLimitMs, analysisRequestId)
     }
 
     private fun currentFen(): String {
@@ -235,9 +247,9 @@ class MainActivity : Activity() {
         return (result as? FenValidator.Result.Valid)?.normalizedFen ?: startFen
     }
 
-    private fun showAnalysis(info: EngineAnalysis) {
+    private fun showAnalysis(info: EngineAnalysis, fen: String) {
         // UCI scores are relative to the side to move; display from White's view.
-        val whitePerspective = currentFen().split(" ").getOrNull(1) != "b"
+        val whitePerspective = fen.split(" ").getOrNull(1) != "b"
         val score = when {
             info.mateIn != null -> {
                 val mate = if (whitePerspective) info.mateIn else -info.mateIn
