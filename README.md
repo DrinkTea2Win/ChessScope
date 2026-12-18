@@ -13,8 +13,10 @@ ChessScope is an Android application for offline chess analysis and training, po
 - Engine asset installer with Android ABI selection.
 - Evaluation display normalized to White's perspective.
 - MultiPV parsing and display for up to 10 candidate lines.
+- Interactive PV replay: step forward/backward through the engine's predicted move sequence and switch between candidate lines; the board updates to each resulting position.
+- FEN position replay handles ordinary moves, captures, en passant, castling, promotion, castling rights, and move counters.
 - Pre-connection controls for engine Threads, Hash memory, and number of candidate variations.
-- Unit tests for FEN validation and analysis planning.
+- Unit tests for FEN validation, analysis planning, and PV position replay.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
 
 ## Required before a real engine analysis
