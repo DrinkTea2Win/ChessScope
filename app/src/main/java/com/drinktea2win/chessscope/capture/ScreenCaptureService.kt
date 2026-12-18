@@ -177,7 +177,7 @@ class ScreenCaptureService : Service() {
                                         }
                                         val detectedOrientation = coordinateLabelEstimator.estimate(labels)
                                         bitmap.recycle()
-                                        callbackHandler?.post {
+                                        val posted = callbackHandler?.post {
                                             synchronized(ocrLifecycleLock) {
                                                 ocrInFlight = false
                                                 closeOcrIfIdleLocked()
@@ -196,6 +196,12 @@ class ScreenCaptureService : Service() {
                                                     }
                                                 )
                                                 if (stable != null) confirmedOcrOrientation = stable
+                                            }
+                                        } ?: false
+                                        if (!posted) {
+                                            synchronized(ocrLifecycleLock) {
+                                                ocrInFlight = false
+                                                closeOcrIfIdleLocked()
                                             }
                                         }
                                     }
