@@ -87,6 +87,12 @@ data class BoardFrameSample(
 }
 
 class BoardFrameSampler {
+    private fun checkedGridSize(columns: Int, rows: Int): Int? {
+        if (columns <= 0 || rows <= 0) return null
+        val size = columns.toLong() * rows.toLong()
+        return size.takeIf { it <= Int.MAX_VALUE }?.toInt()
+    }
+
     /**
      * Creates a compact grayscale preview for board localization.
      * The returned array contains luminance only, not a retained screenshot.
@@ -103,16 +109,20 @@ class BoardFrameSampler {
         val rowStride = plane.rowStride
         if (pixelStride < 4 || rowStride <= 0) return null
 
-        val values = IntArray(columns * actualRows)
+        val size = checkedGridSize(columns, actualRows) ?: return null
+        val baseOffset = buffer.position()
+        val values = IntArray(size)
         for (gy in 0 until actualRows) {
             val y = ((gy + 0.5) * image.height / actualRows).toInt().coerceIn(0, image.height - 1)
             for (gx in 0 until columns) {
                 val x = ((gx + 0.5) * image.width / columns).toInt().coerceIn(0, image.width - 1)
-                val offset = y * rowStride + x * pixelStride
-                if (offset < 0 || offset + 2 >= buffer.limit()) return null
-                val red = buffer.get(offset).toInt() and 0xff
-                val green = buffer.get(offset + 1).toInt() and 0xff
-                val blue = buffer.get(offset + 2).toInt() and 0xff
+                val offset = OcrBitmapPlan.byteOffset(
+                    baseOffset, y, rowStride, x, pixelStride, buffer.limit()
+                ) ?: return null
+                val argb = OcrBitmapPlan.readArgb(buffer, offset) ?: return null
+                val red = (argb ushr 16) and 0xff
+                val green = (argb ushr 8) and 0xff
+                val blue = argb and 0xff
                 values[gy * columns + gx] = (red * 299 + green * 587 + blue * 114) / 1000
             }
         }
@@ -143,7 +153,8 @@ class BoardFrameSampler {
         val rowStride = plane.rowStride
         if (pixelStride < 4 || rowStride <= 0) return null
 
-        val size = columns * actualRows
+        val size = checkedGridSize(columns, actualRows) ?: return null
+        val baseOffset = buffer.position()
         val red = IntArray(size)
         val green = IntArray(size)
         val blue = IntArray(size)
@@ -151,12 +162,14 @@ class BoardFrameSampler {
             val y = ((gy + 0.5) * image.height / actualRows).toInt().coerceIn(0, image.height - 1)
             for (gx in 0 until columns) {
                 val x = ((gx + 0.5) * image.width / columns).toInt().coerceIn(0, image.width - 1)
-                val offset = y * rowStride + x * pixelStride
-                if (offset < 0 || offset + 2 >= buffer.limit()) return null
+                val offset = OcrBitmapPlan.byteOffset(
+                    baseOffset, y, rowStride, x, pixelStride, buffer.limit()
+                ) ?: return null
+                val argb = OcrBitmapPlan.readArgb(buffer, offset) ?: return null
                 val index = gy * columns + gx
-                red[index] = buffer.get(offset).toInt() and 0xff
-                green[index] = buffer.get(offset + 1).toInt() and 0xff
-                blue[index] = buffer.get(offset + 2).toInt() and 0xff
+                red[index] = (argb ushr 16) and 0xff
+                green[index] = (argb ushr 8) and 0xff
+                blue[index] = argb and 0xff
             }
         }
         return RgbGrid(image.width, image.height, columns, actualRows, red, green, blue)
@@ -174,18 +187,21 @@ class BoardFrameSampler {
         val rowStride = plane.rowStride
         if (pixelStride < 4 || rowStride <= 0) return null
 
+        val baseOffset = buffer.position()
         val colors = ArrayList<SquareColor>(64)
         for (rank in 0..7) {
             for (file in 0..7) {
                 val (nx, ny) = region.squareCenter(file, rank)
                 val x = (nx * image.width).toInt().coerceIn(0, image.width - 1)
                 val y = (ny * image.height).toInt().coerceIn(0, image.height - 1)
-                val offset = y * rowStride + x * pixelStride
-                if (offset < 0 || offset + 2 >= buffer.limit()) return null
+                val offset = OcrBitmapPlan.byteOffset(
+                    baseOffset, y, rowStride, x, pixelStride, buffer.limit()
+                ) ?: return null
+                val argb = OcrBitmapPlan.readArgb(buffer, offset) ?: return null
                 colors += SquareColor(
-                    buffer.get(offset).toInt() and 0xff,
-                    buffer.get(offset + 1).toInt() and 0xff,
-                    buffer.get(offset + 2).toInt() and 0xff
+                    (argb ushr 16) and 0xff,
+                    (argb ushr 8) and 0xff,
+                    argb and 0xff
                 )
             }
         }
