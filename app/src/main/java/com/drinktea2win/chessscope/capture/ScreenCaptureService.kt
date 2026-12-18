@@ -38,6 +38,7 @@ class ScreenCaptureService : Service() {
     private val boardDetector = BoardRegionDetector()
     private val squareFeatureExtractor = SquareFeatureExtractor()
     private val occupancyEstimator = SquareOccupancyEstimator()
+    private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -111,14 +112,21 @@ class ScreenCaptureService : Service() {
                             null
                         }
                         val occupancy = squareFeatures?.let { occupancyEstimator.estimate(it) }
-                        val message = if (detection != null && occupancy != null) {
+                        val rgbGrid = if (detection != null) frameSampler.sampleRgbGrid(frame) else null
+                        val rgbFeatures = if (rgbGrid != null && detection != null) {
+                            rgbFeatureExtractor.extract(rgbGrid, detection.region)
+                        } else {
+                            null
+                        }
+                        val message = if (detection != null && occupancy != null && rgbFeatures != null) {
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
                             }
                             val uncertain = occupancy.count {
                                 it.occupancy == SquareOccupancy.UNCERTAIN
                             }
-                            "Доска %.0f%%; кандидаты: $possiblePieces, сомн.: $uncertain (не FEN)"
+                            val colorVariation = rgbFeatures.map { it.meanChroma }.average()
+                            "Доска %.0f%%; RGB 64; кандидаты: $possiblePieces, сомн.: $uncertain"
                                 .format(detection.confidence * 100.0)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
