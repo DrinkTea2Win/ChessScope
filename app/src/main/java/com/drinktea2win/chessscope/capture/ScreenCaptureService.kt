@@ -37,6 +37,7 @@ class ScreenCaptureService : Service() {
     private val frameSampler = BoardFrameSampler()
     private val boardDetector = BoardRegionDetector()
     private val squareFeatureExtractor = SquareFeatureExtractor()
+    private val occupancyEstimator = SquareOccupancyEstimator()
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -109,10 +110,17 @@ class ScreenCaptureService : Service() {
                         } else {
                             null
                         }
-                        val message = if (detection != null && squareFeatures != null) {
+                        val occupancy = squareFeatures?.let { occupancyEstimator.estimate(it) }
+                        val message = if (detection != null && occupancy != null) {
                             val region = detection.region
-                            "Кандидат доски %.0f%%; 64 клетки: x %.2f–%.2f, y %.2f–%.2f"
-                                .format(detection.confidence * 100.0, region.left, region.right, region.top, region.bottom)
+                            val possiblePieces = occupancy.count {
+                                it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
+                            }
+                            val uncertain = occupancy.count {
+                                it.occupancy == SquareOccupancy.UNCERTAIN
+                            }
+                            "Доска %.0f%%; кандидаты: $possiblePieces, сомн.: $uncertain (не FEN)"
+                                .format(detection.confidence * 100.0)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
                         }
