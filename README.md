@@ -6,7 +6,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 
 - Kotlin Android application scaffold.
 - User-started, draggable floating overlay panel with an explicit Android overlay-permission flow and a capture-stop control.
-- Explicit MediaProjection consent flow and a mediaProjection foreground service. Frames are reduced to an aspect-preserving luminance grid (64 samples across, with grid height derived from the display aspect ratio) and checked locally for an 8×8 alternating light/dark pattern using 3×3 samples and median values per square to reduce sensitivity to isolated pixel noise. When a board is found, the app extracts 64 per-square luminance descriptors (mean, variation and centre-to-edge contrast); the estimated board rectangle and processed-cell status appear in the capture notification. Frames are immediately released, and no screenshots are saved or uploaded. This heuristic locator and feature extractor do not identify chess pieces or guarantee correct detection.
+- Explicit MediaProjection consent flow and a mediaProjection foreground service. Frames are reduced to an aspect-preserving luminance grid (64 samples across, with grid height derived from the display aspect ratio) and checked locally for an 8×8 alternating light/dark pattern using 3×3 samples and median values per square to reduce sensitivity to isolated pixel noise. When a board is found, the app extracts 64 per-square luminance descriptors (mean, variation and centre-to-edge contrast), then computes experimental likely-empty/likely-occupied/uncertain estimates relative to the board's square-color baselines. The capture notification reports candidate counts only; these estimates do not identify piece types and must not be used to generate FEN. Frames are immediately released, and no screenshots are saved or uploaded. This heuristic locator and estimator do not guarantee correct detection.
 - FEN-driven chessboard view with Unicode chess pieces.
 - Manual FEN entry, syntax validation, and board preview.
 - Three analysis modes: Fast, Fast + Deep, and Deep.
@@ -18,7 +18,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 - Interactive PV replay: step forward/backward through the engine's predicted move sequence and switch between candidate lines; the board updates to each resulting position.
 - FEN position replay handles ordinary moves, captures, en passant, castling, promotion, castling rights, and move counters.
 - Pre-connection controls for engine Threads, Hash memory, and number of candidate variations.
-- Unit tests for FEN validation, analysis planning, PV position replay, board-region localization (including rejection of simple stripe patterns and tolerance for isolated pixel noise), aspect-preserving grid sizing, and per-square feature extraction.
+- Unit tests for FEN validation, analysis planning, PV position replay, board-region localization (including rejection of simple stripe patterns and tolerance for isolated pixel noise), aspect-preserving grid sizing, per-square feature extraction, and experimental occupancy estimation.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
 
 ## Required before a real engine analysis
@@ -37,7 +37,7 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. The current per-square descriptors are only low-level visual features, not piece labels.
+- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. Current occupancy estimates are experimental and do not classify piece types.
 - FEN generation from recognized board positions.
 - Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
