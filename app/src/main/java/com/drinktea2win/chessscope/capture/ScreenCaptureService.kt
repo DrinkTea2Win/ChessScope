@@ -112,7 +112,6 @@ class ScreenCaptureService : Service() {
                         }
                         val occupancy = squareFeatures?.let { occupancyEstimator.estimate(it) }
                         val message = if (detection != null && occupancy != null) {
-                            val region = detection.region
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
                             }
