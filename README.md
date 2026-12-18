@@ -37,7 +37,7 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. A tested coordinate mapper now converts detected screen-relative cells into algebraic squares for either white-at-bottom or black-at-bottom orientation; it is not yet connected to live capture or FEN generation. Current occupancy and side-color estimates are experimental and do not classify piece types.
+- User-adjustable board-region calibration and reliable chess-piece recognition from captured frames. Tested coordinate mappers convert both detected screen-relative cells and normalized display points inside a board rectangle into algebraic squares for either white-at-bottom or black-at-bottom orientation. Point mapping is a tested foundation only; neither mapper is connected to live capture or FEN generation. Current occupancy and side-color estimates are experimental and do not classify piece types.
 - FEN generation from recognized board positions.
 - Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
