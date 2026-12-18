@@ -39,6 +39,7 @@ class UciEngine(
     @Volatile private var process: Process? = null
     @Volatile private var writer: BufferedWriter? = null
     @Volatile private var searching = false
+    @Volatile private var pendingSearchCommands: List<String>? = null
 
     /** Starts Stockfish and performs the UCI handshake asynchronously. */
     fun start() {
@@ -82,10 +83,7 @@ class UciEngine(
         require(fen.isNotBlank()) { "FEN must not be blank" }
         require(depth in 1..40) { "Depth must be between 1 and 40" }
 
-        stop()
-        send("position fen $fen")
-        send("go depth $depth")
-        searching = true
+        scheduleSearch(listOf("position fen $fen", "go depth $depth"))
     }
 
     /** Starts a search with a time limit in milliseconds. */
@@ -93,18 +91,32 @@ class UciEngine(
         require(fen.isNotBlank()) { "FEN must not be blank" }
         require(moveTimeMs in 50..120000) { "Move time must be between 50 and 120000 ms" }
 
-        stop()
-        send("position fen $fen")
-        send("go movetime $moveTimeMs")
-        searching = true
+        scheduleSearch(listOf("position fen $fen", "go movetime $moveTimeMs"))
     }
 
     /** Stops the current search without terminating the Stockfish process. */
     fun stop() {
+        pendingSearchCommands = null
+        if (searching) send("stop")
+    }
+
+    /**
+     * UCI requires the current search to finish after "stop" and emit bestmove
+     * before a new position/search is started. Queue the replacement search
+     * instead of sending "position" while the previous search is still active.
+     */
+    private fun scheduleSearch(commands: List<String>) {
         if (searching) {
+            pendingSearchCommands = commands
             send("stop")
-            searching = false
+        } else {
+            launchSearch(commands)
         }
+    }
+
+    private fun launchSearch(commands: List<String>) {
+        commands.forEach(::send)
+        searching = true
     }
 
     private fun send(command: String) {
@@ -131,6 +143,9 @@ class UciEngine(
                 val move = parts.getOrNull(1) ?: return
                 val ponder = if (parts.getOrNull(2) == "ponder") parts.getOrNull(3) else null
                 listener.onBestMove(EngineBestMove(move, ponder))
+                val queued = pendingSearchCommands
+                pendingSearchCommands = null
+                if (queued != null && !closed.get()) launchSearch(queued)
             }
             line.startsWith("id ") || line.startsWith("option ") -> listener.onInfo(line)
         }
