@@ -2,6 +2,8 @@ package com.drinktea2win.chessscope
 
 import android.app.Activity
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
 import android.graphics.Typeface
@@ -26,6 +28,7 @@ import com.drinktea2win.chessscope.engine.StockfishInstaller
 import com.drinktea2win.chessscope.engine.UciEngine
 import com.drinktea2win.chessscope.ui.ChessBoardView
 import com.drinktea2win.chessscope.overlay.OverlayPanelService
+import com.drinktea2win.chessscope.capture.ScreenCaptureService
 
 class MainActivity : Activity() {
     private var engine: UciEngine? = null
@@ -58,6 +61,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_OVERLAY_PERMISSION = 4102
+        private const val REQUEST_SCREEN_CAPTURE = 4103
     }
 
     private val startFen =
@@ -98,6 +102,12 @@ class MainActivity : Activity() {
             setOnClickListener { openOverlayPanel() }
         }
         root.addView(overlayButton, matchWrap())
+
+        val captureButton = Button(this).apply {
+            text = "Начать захват экрана"
+            setOnClickListener { requestScreenCapture() }
+        }
+        root.addView(captureButton, matchWrap())
 
         startButton = Button(this).apply {
             text = "Подключить Stockfish"
@@ -249,9 +259,35 @@ class MainActivity : Activity() {
         startActivityForResult(permissionIntent, REQUEST_OVERLAY_PERMISSION)
     }
 
-    @Deprecated("The system permission screen returns through the activity result.")
+    private fun requestScreenCapture() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE)
+    }
+
+    private fun startScreenCapture(resultCode: Int, resultData: Intent) {
+        val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+            putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, resultData)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+    }
+
+    @Deprecated("System permission screens return through the activity result.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SCREEN_CAPTURE) {
+            if (resultCode == RESULT_OK && data != null) {
+                startScreenCapture(resultCode, data)
+                Toast.makeText(this, "Захват экрана включён", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Захват экрана отменён", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (requestCode == REQUEST_OVERLAY_PERMISSION) {
             if (Settings.canDrawOverlays(this)) {
                 startService(Intent(this, OverlayPanelService::class.java))
