@@ -27,7 +27,11 @@ class BoardRegionDetector(
         var bestScore = minimumContrast
 
         val minSide = max(20, maxSide / 3)
-        for (side in minSide..maxSide step 2) {
+        val sideCandidates = (minSide..maxSide step 2).toMutableList()
+        // Include the exact maximum as well: portrait Lichess layouts can
+        // place the board edge-to-edge across the entire 64-column grid.
+        if (sideCandidates.lastOrNull() != maxSide) sideCandidates += maxSide
+        for (side in sideCandidates) {
             val step = max(1, side / 32)
             for (top in 0..(grid.rows - side) step step) {
                 for (left in 0..(grid.columns - side) step step) {
