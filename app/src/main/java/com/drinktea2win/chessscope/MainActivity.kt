@@ -253,6 +253,7 @@ class MainActivity : Activity() {
                 }
             })
             engine?.start()
+            refreshSettingsButtons()
         } catch (error: Exception) {
             engineStatus.text = error.message ?: "Не удалось подготовить Stockfish"
             startButton.isEnabled = true
@@ -280,11 +281,6 @@ class MainActivity : Activity() {
         currentVariations.clear()
         analysisOutput.text = "Анализ выполняется…"
         engine?.analyzeFenForTime(fen, first.timeLimitMs, analysisRequestId)
-    }
-
-    private fun currentFen(): String {
-        val result = FenValidator.validate(fenInput.text.toString())
-        return (result as? FenValidator.Result.Valid)?.normalizedFen ?: startFen
     }
 
     private fun renderVariations(fen: String) {
