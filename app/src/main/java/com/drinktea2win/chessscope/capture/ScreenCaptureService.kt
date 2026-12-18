@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 
@@ -33,6 +34,8 @@ class ScreenCaptureService : Service() {
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
     private var stopping = false
+    private val frameSampler = BoardFrameSampler()
+    private var lastSampleNotificationAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -92,9 +95,23 @@ class ScreenCaptureService : Service() {
         workerHandler = Handler(workerThread!!.looper)
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2).also { reader ->
             reader.setOnImageAvailableListener({ source ->
-                // Keep only the latest frame and release it immediately.
-                // Board recognition will consume frames in a later stage.
-                source.acquireLatestImage()?.close()
+                val frame = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                try {
+                    // Temporary diagnostic sampling across the full display.
+                    // Board calibration will replace FULL_FRAME before recognition.
+                    val sample = frameSampler.sample(frame, BoardRegion.FULL_FRAME)
+                    val now = SystemClock.elapsedRealtime()
+                    if (sample != null && now - lastSampleNotificationAt >= 1_000L) {
+                        lastSampleNotificationAt = now
+                        updateCaptureNotification(
+                            "Кадр ${sample.width}×${sample.height}: считано 64 цветовые точки."
+                        )
+                    }
+                } catch (_: Exception) {
+                    // A malformed or transient frame must not terminate capture.
+                } finally {
+                    frame.close()
+                }
             }, workerHandler)
         }
 
@@ -131,7 +148,14 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun updateCaptureNotification(message: String) {
+        val notification = buildNotification(message)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun buildNotification(
+        message: String = "Кадры обрабатываются локально и не сохраняются."
+    ): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -141,7 +165,7 @@ class ScreenCaptureService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("ChessScope: захват экрана включён")
-            .setContentText("Кадры обрабатываются локально и пока не сохраняются.")
+            .setContentText(message)
             .setOngoing(true)
             .build()
     }
