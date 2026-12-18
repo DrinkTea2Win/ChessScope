@@ -161,6 +161,8 @@ class UciEngine(
         val tokens = line.split(Regex("\\s+"))
         val depth = tokens.indexOf("depth").takeIf { it >= 0 }
             ?.let { tokens.getOrNull(it + 1)?.toIntOrNull() }
+        val multiPv = tokens.indexOf(" multipv").takeIf { it >= 0 }
+            ?.let { tokens.getOrNull(it + 1)?.toIntOrNull() } ?: 1
         val scoreIndex = tokens.indexOf("score")
         var cp: Int? = null
         var mate: Int? = null
@@ -176,7 +178,7 @@ class UciEngine(
         val pv = if (pvIndex >= 0) tokens.drop(pvIndex + 1) else emptyList()
         if (depth == null && cp == null && mate == null && pv.isEmpty()) return null
 
-        return EngineAnalysis(depth, cp, mate, pv, activeRequestId)
+        return EngineAnalysis(depth, cp, mate, pv, activeRequestId, multiPv)
     }
 
     override fun close() {
