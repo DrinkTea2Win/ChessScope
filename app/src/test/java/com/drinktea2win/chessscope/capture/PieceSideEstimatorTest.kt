@@ -56,6 +56,37 @@ class PieceSideEstimatorTest {
     }
 
     @Test
+    fun occupiedSquaresDoNotInfluenceBackgroundBaseline() {
+        val features = boardFeatures()
+        features[0] = features[0].copy(meanRed = 230.0, meanGreen = 230.0, meanBlue = 230.0)
+        features[2] = features[2].copy(meanRed = 220.0, meanGreen = 220.0, meanBlue = 220.0)
+
+        val occupancy = occupiedBoard().also {
+            it[2] = it[2].copy(occupancy = SquareOccupancy.LIKELY_OCCUPIED)
+        }
+
+        val results = PieceSideEstimator().estimate(features, occupancy)
+
+        assertEquals(PieceSideCandidate.LIGHT_SIDE, results!![0].candidate)
+        assertEquals(PieceSideCandidate.LIGHT_SIDE, results[2].candidate)
+    }
+
+    @Test
+    fun returnsUnknownWhenThereAreTooFewEmptyBackgroundSquares() {
+        val features = boardFeatures()
+        val occupancy = occupiedBoard()
+        for (index in 2 until 64) {
+            occupancy[index] = occupancy[index].copy(occupancy = SquareOccupancy.LIKELY_OCCUPIED)
+        }
+
+        val results = PieceSideEstimator().estimate(features, occupancy)
+
+        assertNotNull(results)
+        assertEquals(64, results!!.size)
+        assertEquals(PieceSideCandidate.UNKNOWN, results[0].candidate)
+    }
+
+    @Test
     fun rejectsIncompleteInputs() {
         assertNull(PieceSideEstimator().estimate(boardFeatures().dropLast(1), occupiedBoard()))
     }
