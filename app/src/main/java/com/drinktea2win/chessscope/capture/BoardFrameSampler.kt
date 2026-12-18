@@ -69,18 +69,21 @@ class BoardFrameSampler {
      * Creates a compact grayscale preview for board localization.
      * The returned array contains luminance only, not a retained screenshot.
      */
-    fun sampleLumaGrid(image: Image, columns: Int = 64, rows: Int = 64): LumaGrid? {
+    fun sampleLumaGrid(image: Image, columns: Int = 64, rows: Int? = null): LumaGrid? {
         if (image.planes.isEmpty() || image.width <= 0 || image.height <= 0) return null
-        if (columns <= 0 || rows <= 0) return null
+        if (columns <= 0 || (rows != null && rows <= 0)) return null
+        // Keep grid samples at approximately equal source-pixel spacing so a
+        // physical square remains square on portrait and landscape displays.
+        val actualRows = rows ?: recommendedRows(image.width, image.height, columns)
         val plane = image.planes[0]
         val buffer = plane.buffer
         val pixelStride = plane.pixelStride
         val rowStride = plane.rowStride
         if (pixelStride < 4 || rowStride <= 0) return null
 
-        val values = IntArray(columns * rows)
-        for (gy in 0 until rows) {
-            val y = ((gy + 0.5) * image.height / rows).toInt().coerceIn(0, image.height - 1)
+        val values = IntArray(columns * actualRows)
+        for (gy in 0 until actualRows) {
+            val y = ((gy + 0.5) * image.height / actualRows).toInt().coerceIn(0, image.height - 1)
             for (gx in 0 until columns) {
                 val x = ((gx + 0.5) * image.width / columns).toInt().coerceIn(0, image.width - 1)
                 val offset = y * rowStride + x * pixelStride
@@ -91,7 +94,17 @@ class BoardFrameSampler {
                 values[gy * columns + gx] = (red * 299 + green * 587 + blue * 114) / 1000
             }
         }
-        return LumaGrid(image.width, image.height, columns, rows, values)
+        return LumaGrid(image.width, image.height, columns, actualRows, values)
+    }
+
+    companion object {
+        /** Calculates an aspect-preserving grid height for a fixed width. */
+        fun recommendedRows(sourceWidth: Int, sourceHeight: Int, columns: Int = 64): Int {
+            require(sourceWidth > 0 && sourceHeight > 0 && columns > 0)
+            return (columns.toDouble() * sourceHeight / sourceWidth)
+                .roundToInt()
+                .coerceAtLeast(1)
+        }
     }
 
     /**
