@@ -84,4 +84,29 @@ data class RecognizedBoardPosition(
         }
         return ranks.joinToString("/")
     }
+    /**
+     * Encodes a board only when its piece inventory is structurally plausible.
+     * This is not a full chess-legality check and does not infer FEN metadata.
+     */
+    fun toValidatedPlacementFen(minimumConfidence: Double = 0.85): String? {
+        val placement = toPlacementFen(minimumConfidence) ?: return null
+        val pieces = squares.mapNotNull {
+            (it.classification as? SquareClassification.Piece)?.piece
+        }
+        if (pieces.count { it == RecognizedPiece.WHITE_KING } != 1) return null
+        if (pieces.count { it == RecognizedPiece.BLACK_KING } != 1) return null
+        if (pieces.count { it.fenSymbol.isUpperCase() } > 16) return null
+        if (pieces.count { it.fenSymbol.isLowerCase() } > 16) return null
+        if (pieces.count { it == RecognizedPiece.WHITE_PAWN } > 8) return null
+        if (pieces.count { it == RecognizedPiece.BLACK_PAWN } > 8) return null
+
+        val pawnsOnBackRank = squares.any { square ->
+            (square.rank == 0 || square.rank == 7) &&
+                (square.classification == SquareClassification.Piece(RecognizedPiece.WHITE_PAWN) ||
+                 square.classification == SquareClassification.Piece(RecognizedPiece.BLACK_PAWN))
+        }
+        if (pawnsOnBackRank) return null
+        return placement
+    }
+
 }
