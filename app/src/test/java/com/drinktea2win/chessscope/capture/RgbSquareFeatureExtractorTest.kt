@@ -12,8 +12,8 @@ class RgbSquareFeatureExtractorTest {
         val red = IntArray(columns * rows) { 40 }
         val green = IntArray(columns * rows) { 80 }
         val blue = IntArray(columns * rows) { 120 }
-        for (y in 16 until 48) {
-            for (x in 16 until 48) {
+        for (y in 8 until 16) {
+            for (x in 8 until 16) {
                 val index = y * columns + x
                 red[index] = 200
                 green[index] = 100
