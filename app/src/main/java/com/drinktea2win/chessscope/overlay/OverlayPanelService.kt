@@ -12,6 +12,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.drinktea2win.chessscope.capture.ScreenCaptureService
 
 /**
  * A visible, user-started overlay shell.
@@ -66,6 +67,17 @@ class OverlayPanelService : Service() {
             setPadding(0, dp(4), 0, dp(4))
         }
         container.addView(message)
+
+        val stopCapture = Button(this).apply {
+            text = "Остановить захват экрана"
+            setOnClickListener {
+                stopService(
+                    Intent(this@OverlayPanelService, ScreenCaptureService::class.java)
+                        .setAction(ScreenCaptureService.ACTION_STOP)
+                )
+            }
+        }
+        container.addView(stopCapture)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
