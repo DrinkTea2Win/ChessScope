@@ -30,6 +30,11 @@ class MainActivity : Activity() {
     private var remainingStages: MutableList<SearchStage> = mutableListOf()
     private var analysisRequestId = 0L
     private var analyzedFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    private var selectedThreads = 1
+    private var selectedHashMb = 64
+    private var selectedMultiPv = 3
+    private val currentVariations = sortedMapOf<Int, EngineAnalysis>()
+    private lateinit var settingsButtons: List<Button>
 
     private lateinit var boardView: ChessBoardView
     private lateinit var fenInput: EditText
@@ -125,6 +130,36 @@ class MainActivity : Activity() {
         root.addView(modeRow, matchWrap())
         refreshModeButtons()
 
+        val settingsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val threadsButton = Button(this).apply {
+            textSize = 10f
+            setOnClickListener {
+                selectedThreads = when (selectedThreads) { 1 -> 2; 2 -> 4; else -> 1 }
+                refreshSettingsButtons()
+            }
+        }
+        val hashButton = Button(this).apply {
+            textSize = 10f
+            setOnClickListener {
+                selectedHashMb = when (selectedHashMb) { 64 -> 128; 128 -> 256; 256 -> 512; else -> 64 }
+                refreshSettingsButtons()
+            }
+        }
+        val multiPvButton = Button(this).apply {
+            textSize = 10f
+            setOnClickListener {
+                selectedMultiPv = when (selectedMultiPv) { 1 -> 2; 2 -> 3; 3 -> 5; 5 -> 10; else -> 1 }
+                refreshSettingsButtons()
+            }
+        }
+        settingsButtons = listOf(threadsButton, hashButton, multiPvButton)
+        settingsRow.addView(threadsButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        settingsRow.addView(hashButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        settingsRow.addView(multiPvButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        root.addView(label("Настройки движка (до подключения)"), matchWrap())
+        root.addView(settingsRow, matchWrap())
+        refreshSettingsButtons()
+
         analyzeButton = Button(this).apply {
             text = "Анализировать позицию"
             isEnabled = false
@@ -162,9 +197,9 @@ class MainActivity : Activity() {
                         engineConfigured = true
                         engine?.configure(
                             EngineConfig(
-                                threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
-                                hashMegabytes = 64,
-                                multiPv = 3
+                                threads = selectedThreads.coerceAtMost(Runtime.getRuntime().availableProcessors().coerceAtLeast(1)),
+                                hashMegabytes = selectedHashMb,
+                                multiPv = selectedMultiPv
                             )
                         )
                     } else {
@@ -179,7 +214,10 @@ class MainActivity : Activity() {
                 }
 
                 override fun onAnalysis(analysis: EngineAnalysis) = runOnUiThread {
-                    if (analysis.requestId == analysisRequestId) showAnalysis(analysis, analyzedFen)
+                    if (analysis.requestId == analysisRequestId) {
+                        currentVariations[analysis.multiPv] = analysis
+                        renderVariations(analyzedFen)
+                    }
                 }
 
                 override fun onBestMove(bestMove: EngineBestMove) = runOnUiThread {
@@ -210,6 +248,7 @@ class MainActivity : Activity() {
                         engineStatus.text = "Stockfish остановлен"
                         startButton.isEnabled = true
                         startButton.text = "Подключить Stockfish"
+                        refreshSettingsButtons()
                     }
                 }
             })
@@ -238,6 +277,7 @@ class MainActivity : Activity() {
         val stages = AnalysisPlanner.plan(selectedMode, lowEnd)
         val first = stages.first()
         remainingStages = stages.drop(1).toMutableList()
+        currentVariations.clear()
         analysisOutput.text = "Анализ выполняется…"
         engine?.analyzeFenForTime(fen, first.timeLimitMs, analysisRequestId)
     }
@@ -247,26 +287,29 @@ class MainActivity : Activity() {
         return (result as? FenValidator.Result.Valid)?.normalizedFen ?: startFen
     }
 
-    private fun showAnalysis(info: EngineAnalysis, fen: String) {
-        // UCI scores are relative to the side to move; display from White's view.
-        val whitePerspective = fen.split(" ").getOrNull(1) != "b"
-        val score = when {
-            info.mateIn != null -> {
-                val mate = if (whitePerspective) info.mateIn else -info.mateIn
-                "Мат для ${if (mate > 0) "белых" else "чёрных"}: ${kotlin.math.abs(mate)}"
+    private fun renderVariations(fen: String) {
+        if (currentVariations.isEmpty()) return
+        val lines = currentVariations.values
+            .take(selectedMultiPv)
+            .map { info ->
+                val whitePerspective = fen.split(" ").getOrNull(1) != "b"
+                val score = when {
+                    info.mateIn != null -> {
+                        val mate = if (whitePerspective) info.mateIn else -info.mateIn
+                        "M${if (mate > 0) "+" else ""}$mate"
+                    }
+                    info.scoreCentipawns != null -> {
+                        val cp = if (whitePerspective) info.scoreCentipawns else -info.scoreCentipawns
+                        val pawns = cp / 100.0
+                        "${if (pawns > 0) "+" else ""}${"%.2f".format(pawns)}"
+                    }
+                    else -> "—"
+                }
+                val moves = info.principalVariation.take(12).joinToString(" ")
+                val depth = info.depth?.toString() ?: "?"
+                "${info.multiPv}. $score | глубина $depth\n$moves"
             }
-            info.scoreCentipawns != null -> {
-                val cp = if (whitePerspective) info.scoreCentipawns else -info.scoreCentipawns
-                val pawns = cp / 100.0
-                "Оценка (за белых): ${if (pawns > 0) "+" else ""}${"%.2f".format(pawns)}"
-            }
-            else -> "Оценка: рассчитывается"
-        }
-        val pv = if (info.principalVariation.isNotEmpty()) {
-            "\nВариант: ${info.principalVariation.take(12).joinToString(" ")}"
-        } else ""
-        val depth = info.depth?.let { "\nГлубина: $it" } ?: ""
-        analysisOutput.text = "$score$depth$pv"
+        analysisOutput.text = lines.joinToString("\n\n")
     }
 
     private fun updateBoardFromInput() {
@@ -278,6 +321,13 @@ class MainActivity : Activity() {
             is FenValidator.Result.Invalid ->
                 Toast.makeText(this, result.reason, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun refreshSettingsButtons() {
+        settingsButtons[0].text = "Потоки: $selectedThreads"
+        settingsButtons[1].text = "Hash: $selectedHashMb MB"
+        settingsButtons[2].text = "Вариантов: $selectedMultiPv"
+        settingsButtons.forEach { it.isEnabled = engine == null }
     }
 
     private fun refreshModeButtons() {
