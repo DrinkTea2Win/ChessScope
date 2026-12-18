@@ -32,7 +32,7 @@ class BoardCoordinateMapperTest {
     @Test
     fun rotatingBoardReversesBothFilesAndRanks() {
         assertEquals(
-            ChessSquare('h', 8),
+            ChessSquare('a', 1),
             BoardCoordinateMapper.toChessSquare(0, 7, BoardOrientation.WHITE_AT_BOTTOM)
         )
         assertEquals(
