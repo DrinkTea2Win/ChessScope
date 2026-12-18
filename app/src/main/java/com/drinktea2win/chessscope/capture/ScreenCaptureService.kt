@@ -194,7 +194,7 @@ class ScreenCaptureService : Service() {
                             val lightHints = sideHints.count { it.candidate == PieceSideCandidate.LIGHT_SIDE }
                             val darkHints = sideHints.count { it.candidate == PieceSideCandidate.DARK_SIDE }
                             val changedSquares = boardChange?.changedSquares?.size ?: 0
-                            val orientationLabel = when (orientation?.orientation) {
+                            val orientationLabel = when (orientation) {
                                 BoardOrientation.WHITE_AT_TOP -> "белые сверху"
                                 BoardOrientation.WHITE_AT_BOTTOM -> "белые снизу"
                                 null -> "ориентация не определена"
