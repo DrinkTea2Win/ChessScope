@@ -115,8 +115,10 @@ class UciEngine(
     }
 
     private fun launchSearch(commands: List<String>) {
-        commands.forEach(::send)
+        // Mark the search active before writing commands; a very fast engine
+        // may emit bestmove immediately on another thread.
         searching = true
+        commands.forEach(::send)
     }
 
     private fun send(command: String) {
