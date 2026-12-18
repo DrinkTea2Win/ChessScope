@@ -272,25 +272,22 @@ class ScreenCaptureService : Service() {
         val plane = planes[0]
         if (plane.pixelStride < 4 || plane.rowStride <= 0) return null
 
-        val scale = minOf(1.0, maxDimension.toDouble() / maxOf(width, height))
-        val targetWidth = (width * scale).toInt().coerceAtLeast(1)
-        val targetHeight = (height * scale).toInt().coerceAtLeast(1)
-        val pixelCount = targetWidth.toLong() * targetHeight.toLong()
-        if (pixelCount <= 0L || pixelCount > MAX_OCR_BITMAP_PIXELS) return null
-
+        val plan = OcrBitmapPlan.create(width, height, maxDimension, MAX_OCR_BITMAP_PIXELS)
+            ?: return null
+        val targetWidth = plan.width
+        val targetHeight = plan.height
         val buffer = plane.buffer
-        val baseOffset = buffer.position().toLong()
-        val limit = buffer.limit().toLong()
-        val pixels = IntArray(pixelCount.toInt())
+        val baseOffset = buffer.position()
+        val limit = buffer.limit()
+        val pixels = IntArray(plan.pixelCount)
 
         for (targetY in 0 until targetHeight) {
-            val sourceY = (targetY.toLong() * height / targetHeight).toInt()
+            val sourceY = plan.sourceCoordinate(targetY, targetHeight, height)
             for (targetX in 0 until targetWidth) {
-                val sourceX = (targetX.toLong() * width / targetWidth).toInt()
-                val offset = baseOffset +
-                    sourceY.toLong() * plane.rowStride.toLong() +
-                    sourceX.toLong() * plane.pixelStride.toLong()
-                if (offset < baseOffset || offset + 3L >= limit) return null
+                val sourceX = plan.sourceCoordinate(targetX, targetWidth, width)
+                val offset = OcrBitmapPlan.byteOffset(
+                    baseOffset, sourceY, plane.rowStride, sourceX, plane.pixelStride, limit
+                ) ?: return null
 
                 val index = targetY * targetWidth + targetX
                 val red = buffer.get(offset.toInt()).toInt() and 0xff
