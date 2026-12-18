@@ -61,7 +61,7 @@ class OverlayPanelService : Service() {
         container.addView(header)
 
         val message = TextView(this).apply {
-            text = "Плавающая панель активна.\nЗахват экрана и анализ появятся на следующих этапах."
+            text = "Панель активна. Захват запускается отдельно после системного подтверждения Android."
             textSize = 13f
             setTextColor(0xFFE4E8EF.toInt())
             setPadding(0, dp(4), 0, dp(4))
