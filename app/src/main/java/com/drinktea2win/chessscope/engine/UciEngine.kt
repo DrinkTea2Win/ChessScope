@@ -161,7 +161,7 @@ class UciEngine(
         val tokens = line.split(Regex("\\s+"))
         val depth = tokens.indexOf("depth").takeIf { it >= 0 }
             ?.let { tokens.getOrNull(it + 1)?.toIntOrNull() }
-        val multiPv = tokens.indexOf(" multipv").takeIf { it >= 0 }
+        val multiPv = tokens.indexOf("multipv").takeIf { it >= 0 }
             ?.let { tokens.getOrNull(it + 1)?.toIntOrNull() } ?: 1
         val scoreIndex = tokens.indexOf("score")
         var cp: Int? = null
