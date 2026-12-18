@@ -40,6 +40,7 @@ class ScreenCaptureService : Service() {
     private val occupancyEstimator = SquareOccupancyEstimator()
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private val pieceSideEstimator = PieceSideEstimator()
+    private val boardOrientationEstimator = BoardOrientationEstimator()
     private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
@@ -126,6 +127,7 @@ class ScreenCaptureService : Service() {
                         } else {
                             null
                         }
+                        val orientation = sideHints?.let { boardOrientationEstimator.estimate(it) }
                         val boardChange = if (rgbFeatures != null) {
                             boardChangeTracker.update(rgbFeatures)
                         } else {
@@ -139,7 +141,12 @@ class ScreenCaptureService : Service() {
                             val lightHints = sideHints.count { it.candidate == PieceSideCandidate.LIGHT_SIDE }
                             val darkHints = sideHints.count { it.candidate == PieceSideCandidate.DARK_SIDE }
                             val changedSquares = boardChange?.changedSquares?.size ?: 0
-                            "Доска %.0f%%; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints; изменений: $changedSquares"
+                            val orientationLabel = when (orientation?.orientation) {
+                                BoardOrientation.WHITE_AT_TOP -> "белые сверху"
+                                BoardOrientation.WHITE_AT_BOTTOM -> "белые снизу"
+                                null -> "ориентация не определена"
+                            }
+                            "Доска %.0f%%; $orientationLabel; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints; изменений: $changedSquares"
                                 .format(detection.confidence * 100.0)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
