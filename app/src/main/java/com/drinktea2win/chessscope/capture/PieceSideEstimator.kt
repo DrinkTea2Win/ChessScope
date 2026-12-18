@@ -40,14 +40,14 @@ class PieceSideEstimator(
         val parityBaselines = (0..1).associateWith { parity ->
             median(
                 features.filter { (it.file + it.rank) % 2 == parity }
-                    .map { it.meanLuma }
+                    .map { brightness(it) }
             )
         }
 
         return features.map { feature ->
             val squareOccupancy = occupancyBySquare[feature.file to feature.rank]!!
             val baseline = parityBaselines[(feature.file + feature.rank) % 2]!!
-            val delta = feature.meanLuma - baseline
+            val delta = brightness(feature) - baseline
             val candidate = if (squareOccupancy.occupancy != SquareOccupancy.LIKELY_OCCUPIED ||
                 abs(delta) < minimumBrightnessDelta
             ) {
@@ -71,7 +71,7 @@ class PieceSideEstimator(
             occupancy.map { it.file to it.rank }.toSet().size == 64 &&
             occupancy.all { it.file in 0..7 && it.rank in 0..7 }
 
-    private fun median(values: List<Double>): Double {
+    private fun brightness(feature: RgbSquareFeature): Double =\n        (feature.meanRed * 299.0 + feature.meanGreen * 587.0 + feature.meanBlue * 114.0) / 1000.0\n\n    private fun median(values: List<Double>): Double {
         val sorted = values.sorted()
         val middle = sorted.size / 2
         return (sorted[middle - 1] + sorted[middle]) / 2.0
