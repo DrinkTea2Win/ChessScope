@@ -128,9 +128,6 @@ class ScreenCaptureService : Service() {
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
                             }
-                            val uncertain = occupancy.count {
-                                it.occupancy == SquareOccupancy.UNCERTAIN
-                            }
                             val lightHints = sideHints.count { it.candidate == PieceSideCandidate.LIGHT_SIDE }
                             val darkHints = sideHints.count { it.candidate == PieceSideCandidate.DARK_SIDE }
                             "Доска %.0f%%; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints"
