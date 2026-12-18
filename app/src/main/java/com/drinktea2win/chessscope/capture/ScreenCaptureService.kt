@@ -111,8 +111,8 @@ class ScreenCaptureService : Service() {
                         }
                         val message = if (detection != null && squareFeatures != null) {
                             val region = detection.region
-                            "Доска найдена; обработано 64 клетки: x %.2f–%.2f, y %.2f–%.2f"
-                                .format(region.left, region.right, region.top, region.bottom)
+                            "Кандидат доски %.0f%%; 64 клетки: x %.2f–%.2f, y %.2f–%.2f"
+                                .format(detection.confidence * 100.0, region.left, region.right, region.top, region.bottom)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
                         }
