@@ -24,10 +24,12 @@ data class PieceSideResult(
  * use arbitrary colors. UNKNOWN is preferred whenever evidence is weak.
  */
 class PieceSideEstimator(
-    private val minimumBrightnessDelta: Double = 10.0
+    private val minimumBrightnessDelta: Double = 10.0,
+    private val minimumBackgroundSquares: Int = 4
 ) {
     init {
         require(minimumBrightnessDelta >= 0.0)
+        require(minimumBackgroundSquares in 1..32)
     }
 
     fun estimate(
@@ -37,18 +39,23 @@ class PieceSideEstimator(
         if (!hasCompleteBoard(features) || !hasCompleteOccupancy(occupancy)) return null
 
         val occupancyBySquare = occupancy.associateBy { it.file to it.rank }
+        // Estimate each square color from cells already judged likely empty.
+        // Occupied cells are excluded so a large piece cannot shift its own baseline.
         val parityBaselines = (0..1).associateWith { parity ->
-            median(
-                features.filter { (it.file + it.rank) % 2 == parity }
-                    .map { brightness(it) }
-            )
+            val background = features.filter { feature ->
+                (feature.file + feature.rank) % 2 == parity &&
+                    occupancyBySquare[feature.file to feature.rank]?.occupancy == SquareOccupancy.LIKELY_EMPTY
+            }.map { brightness(it) }
+            if (background.size >= minimumBackgroundSquares) median(background) else null
         }
 
         return features.map { feature ->
             val squareOccupancy = occupancyBySquare[feature.file to feature.rank]!!
-            val baseline = parityBaselines[(feature.file + feature.rank) % 2]!!
-            val delta = brightness(feature) - baseline
-            val candidate = if (squareOccupancy.occupancy != SquareOccupancy.LIKELY_OCCUPIED ||
+            val baseline = parityBaselines[(feature.file + feature.rank) % 2]
+            val delta = if (baseline == null) 0.0 else brightness(feature) - baseline
+            val candidate = if (
+                baseline == null ||
+                squareOccupancy.occupancy != SquareOccupancy.LIKELY_OCCUPIED ||
                 abs(delta) < minimumBrightnessDelta
             ) {
                 PieceSideCandidate.UNKNOWN
