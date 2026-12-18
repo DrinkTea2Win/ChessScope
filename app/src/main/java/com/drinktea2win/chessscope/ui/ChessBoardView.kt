@@ -34,43 +34,35 @@ class ChessBoardView(context: Context) : View(context) {
         paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
 
         for (row in 0..7) {
-            var col = 0
+            var column = 0
             for (symbol in ranks[row]) {
-                if (symbol in '1'..'8') {
-                    col += symbol.digitToInt()
-                } else {
-                    val x = left + col * cell
+                val count = if (symbol in '1'..'8') symbol.digitToInt() else 1
+                repeat(count) {
+                    val x = left + column * cell
                     val y = top + row * cell
-                    paint.color = if ((row + col) % 2 == 0) 0xFFE8DCC5.toInt() else 0xFF78936A.toInt()
+                    paint.color = if ((row + column) % 2 == 0) {
+                        0xFFE8DCC5.toInt()
+                    } else {
+                        0xFF78936A.toInt()
+                    }
                     canvas.drawRect(x, y, x + cell, y + cell, paint)
 
-                    paint.color = if (symbol.isUpperCase()) 0xFFFAFAFA.toInt() else 0xFF202020.toInt()
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.textSize = cell * 0.76f
-                    canvas.drawText(glyphs[symbol] ?: "", x + cell / 2f, y + cell * 0.78f, paint)
-                    col++
-                    continue
-                }
-
-                // Empty squares are painted separately below.
-            }
-            // Draw every square so empty cells have the same board colors.
-            for (column in 0..7) {
-                val x = left + column * cell
-                val y = top + row * cell
-                paint.color = if ((row + column) % 2 == 0) 0xFFE8DCC5.toInt() else 0xFF78936A.toInt()
-                canvas.drawRect(x, y, x + cell, y + cell, paint)
-            }
-            var file = 0
-            for (symbol in ranks[row]) {
-                if (symbol in '1'..'8') {
-                    file += symbol.digitToInt()
-                } else {
-                    paint.color = if (symbol.isUpperCase()) 0xFFFAFAFA.toInt() else 0xFF202020.toInt()
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.textSize = cell * 0.76f
-                    canvas.drawText(glyphs[symbol] ?: "", left + (file + 0.5f) * cell, top + (row + 0.78f) * cell, paint)
-                    file++
+                    if (symbol !in '1'..'8') {
+                        paint.color = if (symbol.isUpperCase()) {
+                            0xFFFAFAFA.toInt()
+                        } else {
+                            0xFF202020.toInt()
+                        }
+                        paint.textAlign = Paint.Align.CENTER
+                        paint.textSize = cell * 0.76f
+                        canvas.drawText(
+                            glyphs[symbol] ?: "",
+                            x + cell / 2f,
+                            y + cell * 0.78f,
+                            paint
+                        )
+                    }
+                    column++
                 }
             }
         }
