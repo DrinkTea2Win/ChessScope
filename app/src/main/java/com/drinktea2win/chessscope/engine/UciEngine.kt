@@ -39,7 +39,10 @@ class UciEngine(
     @Volatile private var process: Process? = null
     @Volatile private var writer: BufferedWriter? = null
     @Volatile private var searching = false
-    @Volatile private var pendingSearchCommands: List<String>? = null
+    @Volatile private var pendingSearch: SearchRequest? = null
+    @Volatile private var activeRequestId: Long = 0L
+
+    private data class SearchRequest(val commands: List<String>, val requestId: Long)
 
     /** Starts Stockfish and performs the UCI handshake asynchronously. */
     fun start() {
@@ -79,24 +82,24 @@ class UciEngine(
     }
 
     /** Signals that the board position has changed and starts a fresh search. */
-    fun analyzeFen(fen: String, depth: Int) {
+    fun analyzeFen(fen: String, depth: Int, requestId: Long = 0L) {
         require(fen.isNotBlank()) { "FEN must not be blank" }
         require(depth in 1..40) { "Depth must be between 1 and 40" }
 
-        scheduleSearch(listOf("position fen $fen", "go depth $depth"))
+        scheduleSearch(SearchRequest(listOf("position fen $fen", "go depth $depth"), requestId))
     }
 
     /** Starts a search with a time limit in milliseconds. */
-    fun analyzeFenForTime(fen: String, moveTimeMs: Int) {
+    fun analyzeFenForTime(fen: String, moveTimeMs: Int, requestId: Long = 0L) {
         require(fen.isNotBlank()) { "FEN must not be blank" }
         require(moveTimeMs in 50..120000) { "Move time must be between 50 and 120000 ms" }
 
-        scheduleSearch(listOf("position fen $fen", "go movetime $moveTimeMs"))
+        scheduleSearch(SearchRequest(listOf("position fen $fen", "go movetime $moveTimeMs"), requestId))
     }
 
     /** Stops the current search without terminating the Stockfish process. */
     fun stop() {
-        pendingSearchCommands = null
+        pendingSearch = null
         if (searching) send("stop")
     }
 
@@ -138,7 +141,7 @@ class UciEngine(
         when {
             line == "uciok" -> send("isready")
             line == "readyok" -> listener.onReady()
-            line.startsWith("info ") -> parseInfo(line)?.let(listener::onAnalysis)
+            line.startsWith("info ") -> parseInfo(line)?.let { listener.onAnalysis(it.copy(requestId = activeRequestId)) }
             line.startsWith("bestmove ") -> {
                 searching = false
                 val parts = line.split(Regex("\\s+"))
@@ -172,7 +175,7 @@ class UciEngine(
         val pv = if (pvIndex >= 0) tokens.drop(pvIndex + 1) else emptyList()
         if (depth == null && cp == null && mate == null && pv.isEmpty()) return null
 
-        return EngineAnalysis(depth, cp, mate, pv)
+        return EngineAnalysis(depth, cp, mate, pv, activeRequestId)
     }
 
     override fun close() {
