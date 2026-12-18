@@ -289,12 +289,9 @@ class ScreenCaptureService : Service() {
                     baseOffset, sourceY, plane.rowStride, sourceX, plane.pixelStride, limit
                 ) ?: return null
 
+                val argb = OcrBitmapPlan.readArgb(buffer, offset) ?: return null
                 val index = targetY * targetWidth + targetX
-                val red = buffer.get(offset.toInt()).toInt() and 0xff
-                val green = buffer.get((offset + 1L).toInt()).toInt() and 0xff
-                val blue = buffer.get((offset + 2L).toInt()).toInt() and 0xff
-                val alpha = buffer.get((offset + 3L).toInt()).toInt() and 0xff
-                pixels[index] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+                pixels[index] = argb
             }
         }
 
