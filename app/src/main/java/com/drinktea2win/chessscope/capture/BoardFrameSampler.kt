@@ -51,6 +51,28 @@ data class LumaGrid(
     operator fun get(x: Int, y: Int): Int = values[y * columns + x]
 }
 
+data class RgbGrid(
+    val sourceWidth: Int,
+    val sourceHeight: Int,
+    val columns: Int,
+    val rows: Int,
+    val red: IntArray,
+    val green: IntArray,
+    val blue: IntArray
+) {
+    init {
+        require(columns > 0 && rows > 0)
+        require(red.size == columns * rows)
+        require(green.size == columns * rows)
+        require(blue.size == columns * rows)
+    }
+
+    fun color(x: Int, y: Int): SquareColor {
+        val index = y * columns + x
+        return SquareColor(red[index], green[index], blue[index])
+    }
+}
+
 data class BoardFrameSample(
     val width: Int,
     val height: Int,
@@ -105,6 +127,39 @@ class BoardFrameSampler {
                 .roundToInt()
                 .coerceAtLeast(1)
         }
+    }
+
+    /**
+     * Samples a compact RGB grid for local color-feature extraction.
+     * Pixel buffers are copied only into small channel arrays and never retained.
+     */
+    fun sampleRgbGrid(image: Image, columns: Int = 128, rows: Int? = null): RgbGrid? {
+        if (image.planes.isEmpty() || image.width <= 0 || image.height <= 0) return null
+        if (columns <= 0 || (rows != null && rows <= 0)) return null
+        val actualRows = rows ?: recommendedRows(image.width, image.height, columns)
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+        if (pixelStride < 4 || rowStride <= 0) return null
+
+        val size = columns * actualRows
+        val red = IntArray(size)
+        val green = IntArray(size)
+        val blue = IntArray(size)
+        for (gy in 0 until actualRows) {
+            val y = ((gy + 0.5) * image.height / actualRows).toInt().coerceIn(0, image.height - 1)
+            for (gx in 0 until columns) {
+                val x = ((gx + 0.5) * image.width / columns).toInt().coerceIn(0, image.width - 1)
+                val offset = y * rowStride + x * pixelStride
+                if (offset < 0 || offset + 2 >= buffer.limit()) return null
+                val index = gy * columns + gx
+                red[index] = buffer.get(offset).toInt() and 0xff
+                green[index] = buffer.get(offset + 1).toInt() and 0xff
+                blue[index] = buffer.get(offset + 2).toInt() and 0xff
+            }
+        }
+        return RgbGrid(image.width, image.height, columns, actualRows, red, green, blue)
     }
 
     /**
