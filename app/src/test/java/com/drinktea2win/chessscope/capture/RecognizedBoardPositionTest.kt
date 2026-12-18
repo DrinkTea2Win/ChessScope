@@ -59,4 +59,56 @@ class RecognizedBoardPositionTest {
         } catch (_: IllegalArgumentException) {
         }
     }
+    @Test
+    fun validatedPlacementRequiresExactlyOneKingPerSide() {
+        val kings = board { file, rank ->
+            when {
+                file == 4 && rank == 0 -> SquareClassification.Piece(RecognizedPiece.WHITE_KING)
+                file == 4 && rank == 7 -> SquareClassification.Piece(RecognizedPiece.BLACK_KING)
+                else -> SquareClassification.Empty
+            }
+        }
+        assertEquals(
+            "4k3/8/8/8/8/8/8/4K3",
+            kings.toValidatedPlacementFen()
+        )
+        assertNull(board().toValidatedPlacementFen())
+    }
+
+    @Test
+    fun validatedPlacementRejectsTooManyPiecesAndBackRankPawns() {
+        val tooManyWhite = board { file, rank ->
+            when {
+                file == 4 && rank == 0 -> SquareClassification.Piece(RecognizedPiece.WHITE_KING)
+                file == 4 && rank == 7 -> SquareClassification.Piece(RecognizedPiece.BLACK_KING)
+                rank == 1 -> SquareClassification.Piece(RecognizedPiece.WHITE_QUEEN)
+                else -> SquareClassification.Empty
+            }
+        }
+        assertNull(tooManyWhite.toValidatedPlacementFen())
+
+        val backRankPawn = board { file, rank ->
+            when {
+                file == 4 && rank == 0 -> SquareClassification.Piece(RecognizedPiece.WHITE_KING)
+                file == 4 && rank == 7 -> SquareClassification.Piece(RecognizedPiece.BLACK_KING)
+                file == 0 && rank == 0 -> SquareClassification.Piece(RecognizedPiece.WHITE_PAWN)
+                else -> SquareClassification.Empty
+            }
+        }
+        assertNull(backRankPawn.toValidatedPlacementFen())
+    }
+
+    @Test
+    fun validatedPlacementStillRejectsUncertainSquares() {
+        val position = board { file, rank ->
+            when {
+                file == 4 && rank == 0 -> SquareClassification.Piece(RecognizedPiece.WHITE_KING)
+                file == 4 && rank == 7 -> SquareClassification.Piece(RecognizedPiece.BLACK_KING)
+                file == 2 && rank == 3 -> SquareClassification.Unknown
+                else -> SquareClassification.Empty
+            }
+        }
+        assertNull(position.toValidatedPlacementFen())
+    }
+
 }
