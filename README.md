@@ -14,7 +14,14 @@ ChessScope is an Android chess analysis application powered by Stockfish. The pr
 
 ## Project status
 
-**Early development.** This repository currently contains the initial Android application scaffold. Engine integration and board recognition will be implemented in later stages.
+**Early development.** The initial Android scaffold and Kotlin UCI process adapter are in place. A compatible Stockfish executable still needs to be built and packaged for Android ABIs before the app can run engine analysis.
+
+## Current engine foundation
+
+- `EngineConfig` defines thread, Hash, MultiPV, and analysis-mode settings.
+- `UciEngine` starts a supplied engine executable and communicates using the UCI protocol.
+- Supports UCI readiness, configuration, FEN position input, depth/time-limited searches, search cancellation, and parsing of evaluation/PV/best-move output.
+- The adapter is not yet connected to the app screen and does not bundle a Stockfish binary.
 
 ## Development principles
 
