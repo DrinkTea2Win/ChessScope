@@ -40,15 +40,11 @@ class BoardCoordinateLabelEstimator(
                 ?.takeIf { it in 1..8 }
                 ?.let { it to label.position }
         }
-        val rankByValue = ranks.groupBy { it.first }
         val topRank = ranks.minByOrNull { it.second } ?: return null
         val bottomRank = ranks.maxByOrNull { it.second } ?: return null
         if (topRank.second == bottomRank.second ||
             topRank.second > bottomRank.second ||
             topRank.second - bottomRank.second > -minimumPositionSeparation
-        ) return null
-        if (rankByValue[topRank.first].orEmpty().size != 1 ||
-            rankByValue[bottomRank.first].orEmpty().size != 1
         ) return null
         if (ranks.map { it.first }.distinct().size < minimumRankLabels) return null
 
