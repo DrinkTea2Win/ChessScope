@@ -6,7 +6,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 
 - Kotlin Android application scaffold.
 - User-started, draggable floating overlay panel with an explicit Android overlay-permission flow and a capture-stop control.
-- Explicit MediaProjection consent flow and a mediaProjection foreground service. Captured frames are sampled locally at 64 points for a live diagnostic notification, then immediately released; no screenshots are saved or uploaded. This diagnostic sampling is not chessboard or piece recognition.
+- Explicit MediaProjection consent flow and a mediaProjection foreground service. Frames are reduced to a 64×64 luminance grid and checked locally for an 8×8 alternating light/dark pattern; the estimated board rectangle is shown in the capture notification. Frames are immediately released, and no screenshots are saved or uploaded. This heuristic locator does not recognize pieces or guarantee correct detection.
 - FEN-driven chessboard view with Unicode chess pieces.
 - Manual FEN entry, syntax validation, and board preview.
 - Three analysis modes: Fast, Fast + Deep, and Deep.
@@ -37,7 +37,7 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 
 ## Not implemented yet
 
-- Interactive board-region calibration UI and chess-piece recognition from captured frames.
+- User-adjustable board-region calibration and chess-piece recognition from captured frames.
 - FEN generation from recognized board positions.
 - Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
