@@ -35,7 +35,8 @@ class ScreenCaptureService : Service() {
     private var workerHandler: Handler? = null
     private var stopping = false
     private val frameSampler = BoardFrameSampler()
-    private var lastSampleNotificationAt = 0L
+    private val boardDetector = BoardRegionDetector()
+    private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -97,15 +98,19 @@ class ScreenCaptureService : Service() {
             reader.setOnImageAvailableListener({ source ->
                 val frame = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                 try {
-                    // Temporary diagnostic sampling across the full display.
-                    // Board calibration will replace FULL_FRAME before recognition.
-                    val sample = frameSampler.sample(frame, BoardRegion.FULL_FRAME)
                     val now = SystemClock.elapsedRealtime()
-                    if (sample != null && now - lastSampleNotificationAt >= 1_000L) {
-                        lastSampleNotificationAt = now
-                        updateCaptureNotification(
-                            "Кадр ${sample.width}×${sample.height}: считано 64 цветовые точки."
-                        )
+                    if (now - lastDetectionAt >= 1_000L) {
+                        lastDetectionAt = now
+                        val grid = frameSampler.sampleLumaGrid(frame)
+                        val detection = grid?.let { boardDetector.detect(it) }
+                        val message = if (detection != null) {
+                            val region = detection.region
+                            "Доска найдена: x %.2f–%.2f, y %.2f–%.2f"
+                                .format(region.left, region.right, region.top, region.bottom)
+                        } else {
+                            "Ищу шахматную доску… Кадры обрабатываются локально."
+                        }
+                        updateCaptureNotification(message)
                     }
                 } catch (_: Exception) {
                     // A malformed or transient frame must not terminate capture.
