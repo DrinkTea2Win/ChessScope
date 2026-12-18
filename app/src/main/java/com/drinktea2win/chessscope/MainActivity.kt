@@ -236,11 +236,17 @@ class MainActivity : Activity() {
     }
 
     private fun showAnalysis(info: EngineAnalysis) {
+        // UCI scores are relative to the side to move; display from White's view.
+        val whitePerspective = currentFen().split(" ").getOrNull(1) != "b"
         val score = when {
-            info.mateIn != null -> "Мат: ${info.mateIn}"
+            info.mateIn != null -> {
+                val mate = if (whitePerspective) info.mateIn else -info.mateIn
+                "Мат для ${if (mate > 0) "белых" else "чёрных"}: ${kotlin.math.abs(mate)}"
+            }
             info.scoreCentipawns != null -> {
-                val pawns = info.scoreCentipawns / 100.0
-                "Оценка: ${if (pawns > 0) "+" else ""}${"%.2f".format(pawns)}"
+                val cp = if (whitePerspective) info.scoreCentipawns else -info.scoreCentipawns
+                val pawns = cp / 100.0
+                "Оценка (за белых): ${if (pawns > 0) "+" else ""}${"%.2f".format(pawns)}"
             }
             else -> "Оценка: рассчитывается"
         }
