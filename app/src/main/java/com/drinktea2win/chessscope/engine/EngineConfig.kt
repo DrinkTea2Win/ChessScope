@@ -34,10 +34,12 @@ data class EngineAnalysis(
     val depth: Int?,
     val scoreCentipawns: Int?,
     val mateIn: Int?,
-    val principalVariation: List<String>
+    val principalVariation: List<String>,
+    val requestId: Long = 0L
 )
 
 data class EngineBestMove(
     val move: String,
-    val ponder: String?
+    val ponder: String?,
+    val requestId: Long = 0L
 )
