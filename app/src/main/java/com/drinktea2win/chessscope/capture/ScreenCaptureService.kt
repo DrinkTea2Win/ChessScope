@@ -39,6 +39,7 @@ class ScreenCaptureService : Service() {
     private val squareFeatureExtractor = SquareFeatureExtractor()
     private val occupancyEstimator = SquareOccupancyEstimator()
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
+    private val pieceSideEstimator = PieceSideEstimator()
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -118,14 +119,21 @@ class ScreenCaptureService : Service() {
                         } else {
                             null
                         }
-                        val message = if (detection != null && occupancy != null && rgbFeatures != null) {
+                        val sideHints = if (rgbFeatures != null && occupancy != null) {
+                            pieceSideEstimator.estimate(rgbFeatures, occupancy)
+                        } else {
+                            null
+                        }
+                        val message = if (detection != null && occupancy != null && sideHints != null) {
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
                             }
                             val uncertain = occupancy.count {
                                 it.occupancy == SquareOccupancy.UNCERTAIN
                             }
-                            "Доска %.0f%%; RGB 64; кандидаты: $possiblePieces, сомн.: $uncertain"
+                            val lightHints = sideHints.count { it.candidate == PieceSideCandidate.LIGHT_SIDE }
+                            val darkHints = sideHints.count { it.candidate == PieceSideCandidate.DARK_SIDE }
+                            "Доска %.0f%%; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints"
                                 .format(detection.confidence * 100.0)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
