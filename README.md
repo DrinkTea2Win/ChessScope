@@ -1,44 +1,44 @@
 # ChessScope
 
-ChessScope is an Android chess analysis application powered by Stockfish. The project aims to provide fast offline position analysis, automatic board-state recognition, configurable best-move lists, position evaluations, and a lightweight floating analysis interface.
+ChessScope is an Android application for offline chess analysis and training, powered by a local Stockfish engine.
 
-## Planned features
+## Current implementation
 
-- Local Stockfish engine integration.
-- Fast, Fast + Deep, and Deep analysis modes.
-- Configurable number of principal variations (best-move lines).
-- Position evaluation and move-quality labels.
-- Board-state change detection, including both sides' moves.
-- Board recognition and FEN generation.
-- Android support across a broad range of device capabilities.
+- Android/Kotlin application scaffold.
+- UCI process adapter with engine handshake, options, FEN input, depth/time searches, analysis output parsing, and search cancellation.
+- Queued replacement searches: a new position waits for the previous UCI search to finish before it is sent.
+- Engine configuration for Threads, Hash, and MultiPV (1, 2, 3, 5, or 10).
+- Analysis-mode planner for Fast, Fast + Deep, and Deep modes, with conservative low-end-device budgets.
+- FEN syntax validator with unit tests.
+- Asset installer that selects a packaged executable for the device ABI.
 
-## Project status
+## Not yet implemented
 
-**Early development.** The initial Android scaffold and Kotlin UCI process adapter are in place. A compatible Stockfish executable still needs to be built and packaged for Android ABIs before the app can run engine analysis.
-
-## Current engine foundation
-
-- `EngineConfig` defines thread, Hash, MultiPV, and analysis-mode settings.
-- `UciEngine` starts a supplied engine executable and communicates using the UCI protocol.
-- Supports UCI readiness, configuration, FEN position input, depth/time-limited searches, search cancellation, and parsing of evaluation/PV/best-move output.
-- The adapter is not yet connected to the app screen and does not bundle a Stockfish binary.
-
-## Development principles
-
-- Offline-first; no account or server required for chess analysis.
-- Keep the engine process alive between position updates.
-- Cancel obsolete searches when the board changes.
-- Adapt analysis workload to device capabilities.
-- Make permissions and screen capture behavior explicit to the user.
+- Stockfish executable binaries are **not included**. Add a compatible build under `app/src/main/assets/stockfish/<ABI>/stockfish` (for example `arm64-v8a/stockfish`) before engine startup can work.
+- The engine adapter is not yet connected to the application screen.
+- Board recognition, automatic board-change detection, screen capture, and overlay UI are not implemented.
+- Move-quality labels are not implemented; these require comparing evaluations across consecutive positions and accounting for whose turn it is.
 
 ## Build
 
-Open the project in Android Studio and let Gradle sync. The initial application uses Kotlin and the Android SDK.
+Open the project in Android Studio and sync Gradle. Run local unit tests with:
+
+```bash
+./gradlew test
+```
+
+A Gradle wrapper is not yet committed, so use an installed Gradle/Android Studio wrapper setup to run the task.
+
+## Principles and scope
+
+- Offline-first; no account or server is required for analysis.
+- Keep the engine process alive between position updates.
+- Stop obsolete searches before analyzing a new position.
+- Adapt search workload to device capability and thermal limits.
+- Designed for offline analysis, training, and reviewing games, not concealed assistance in live online games against other people.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
-## Scope
-
-ChessScope is intended for offline analysis, training, and reviewing games. It is not designed to provide concealed assistance in live online games against other people.
+**Status:** early development. The engine integration foundation is in place, but the application is not yet a usable chess analyzer until a compatible Stockfish binary is packaged and the engine is connected to the UI.
