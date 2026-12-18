@@ -36,6 +36,21 @@ data class SquareColor(val red: Int, val green: Int, val blue: Int) {
     val brightness: Int get() = (red * 299 + green * 587 + blue * 114) / 1000
 }
 
+data class LumaGrid(
+    val sourceWidth: Int,
+    val sourceHeight: Int,
+    val columns: Int,
+    val rows: Int,
+    val values: IntArray
+) {
+    init {
+        require(columns > 0 && rows > 0)
+        require(values.size == columns * rows)
+    }
+
+    operator fun get(x: Int, y: Int): Int = values[y * columns + x]
+}
+
 data class BoardFrameSample(
     val width: Int,
     val height: Int,
@@ -50,6 +65,35 @@ data class BoardFrameSample(
 }
 
 class BoardFrameSampler {
+    /**
+     * Creates a compact grayscale preview for board localization.
+     * The returned array contains luminance only, not a retained screenshot.
+     */
+    fun sampleLumaGrid(image: Image, columns: Int = 64, rows: Int = 64): LumaGrid? {
+        if (image.planes.isEmpty() || image.width <= 0 || image.height <= 0) return null
+        if (columns <= 0 || rows <= 0) return null
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+        if (pixelStride < 4 || rowStride <= 0) return null
+
+        val values = IntArray(columns * rows)
+        for (gy in 0 until rows) {
+            val y = ((gy + 0.5) * image.height / rows).toInt().coerceIn(0, image.height - 1)
+            for (gx in 0 until columns) {
+                val x = ((gx + 0.5) * image.width / columns).toInt().coerceIn(0, image.width - 1)
+                val offset = y * rowStride + x * pixelStride
+                if (offset < 0 || offset + 2 >= buffer.limit()) return null
+                val red = buffer.get(offset).toInt() and 0xff
+                val green = buffer.get(offset + 1).toInt() and 0xff
+                val blue = buffer.get(offset + 2).toInt() and 0xff
+                values[gy * columns + gx] = (red * 299 + green * 587 + blue * 114) / 1000
+            }
+        }
+        return LumaGrid(image.width, image.height, columns, rows, values)
+    }
+
     /**
      * Returns 64 RGB samples in rank-major order. This is only a sampling
      * foundation; it does not identify pieces or infer a FEN.
