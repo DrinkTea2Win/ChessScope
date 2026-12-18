@@ -36,6 +36,7 @@ class ScreenCaptureService : Service() {
     private var stopping = false
     private val frameSampler = BoardFrameSampler()
     private val boardDetector = BoardRegionDetector()
+    private val squareFeatureExtractor = SquareFeatureExtractor()
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -103,9 +104,14 @@ class ScreenCaptureService : Service() {
                         lastDetectionAt = now
                         val grid = frameSampler.sampleLumaGrid(frame)
                         val detection = grid?.let { boardDetector.detect(it) }
-                        val message = if (detection != null) {
+                        val squareFeatures = if (grid != null && detection != null) {
+                            squareFeatureExtractor.extract(grid, detection.region)
+                        } else {
+                            null
+                        }
+                        val message = if (detection != null && squareFeatures != null) {
                             val region = detection.region
-                            "Доска найдена: x %.2f–%.2f, y %.2f–%.2f"
+                            "Доска найдена; обработано 64 клетки: x %.2f–%.2f, y %.2f–%.2f"
                                 .format(region.left, region.right, region.top, region.bottom)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
