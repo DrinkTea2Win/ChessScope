@@ -18,8 +18,14 @@ ChessScope is an Android application for offline chess analysis and training, po
 - Interactive PV replay: step forward/backward through the engine's predicted move sequence and switch between candidate lines; the board updates to each resulting position.
 - FEN position replay handles ordinary moves, captures, en passant, castling, promotion, castling rights, and move counters.
 - Pre-connection controls for engine Threads, Hash memory, and number of candidate variations.
-- Unit tests for FEN validation, analysis planning, PV position replay, board-region localization (including rejection of simple stripe patterns and tolerance for isolated pixel noise), aspect-preserving grid sizing, per-square luminance and RGB feature extraction, experimental occupancy estimation, conservative piece-side hinting, background-calibration fallback tests, per-square frame-change detection tests, stable-change confirmation tests, conservative board-orientation estimation tests, stable-orientation confirmation tests, coordinate-label interpretation tests, and coordinate-OCR helper tests, bounded OCR bitmap sizing tests, and image-plane stride/buffer-offset validation tests, and RGBA-to-ARGB channel-order and buffer-position tests. All three frame-sampling paths share the same checked offset and RGBA decoder, accounting for the plane buffer's current position and row/pixel strides.
+- Unit tests for FEN validation, analysis planning, PV position replay, board-region localization (including rejection of simple stripe patterns, tolerance for isolated pixel noise, and synthetic portrait-layout cases modelled on the supplied Lichess Android screenshots, with last-move highlights and piece-like patches), aspect-preserving grid sizing, per-square luminance and RGB feature extraction, experimental occupancy estimation, conservative piece-side hinting, background-calibration fallback tests, per-square frame-change detection tests, stable-change confirmation tests, conservative board-orientation estimation tests, stable-orientation confirmation tests, coordinate-label interpretation tests, and coordinate-OCR helper tests, bounded OCR bitmap sizing tests, and image-plane stride/buffer-offset validation tests, and RGBA-to-ARGB channel-order and buffer-position tests. All three frame-sampling paths share the same checked offset and RGBA decoder, accounting for the plane buffer's current position and row/pixel strides.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
+
+## Lichess mobile layout validation
+
+- The board locator now has a regression fixture for a portrait 691×1536 display with a board spanning the display width, large UI margins, muted blue-grey/light-grey squares, last-move highlight patches, and piece-like local contrast patches. This is synthetic test data based on the supplied screenshots, not a screenshot asset.
+- The detector now evaluates the exact maximum candidate side as well as its stepped search sizes, so a board that fills the complete width of the sampling grid is not skipped by the two-pixel search increment.
+- This validates the board-localization heuristic only. It does not prove that Android MediaProjection can capture Lichess on a physical device, and it does not recognize chess pieces or authorize engine use during live rated games.
 
 ## Required before a real engine analysis
 
@@ -65,8 +71,8 @@ Locally, open the project in Android Studio and sync Gradle. A Gradle wrapper ha
 - Stop obsolete searches before analyzing a new position.
 - Use conservative search budgets on lower-end devices.
 - Screen capture starts only after Android's system consent dialog; Android may ask again for each new capture session.
-- The overlay is user-started and visibly labeled; use it during a game only when everyone involved has agreed.
-- Intended for offline analysis, training, and reviewing games.
+- The overlay is user-started and visibly labeled. Engine assistance must not be used in rated or otherwise competitive live games where it is prohibited by the platform or event rules.
+- Intended for offline analysis, training positions, and reviewing completed games.
 
 ## License
 
