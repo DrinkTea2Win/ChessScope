@@ -40,6 +40,8 @@ class ScreenCaptureService : Service() {
     private val occupancyEstimator = SquareOccupancyEstimator()
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private val pieceSideEstimator = PieceSideEstimator()
+    private val boardChangeDetector = BoardChangeDetector()
+    private var previousBoardFeatures: List<RgbSquareFeature>? = null
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -124,13 +126,21 @@ class ScreenCaptureService : Service() {
                         } else {
                             null
                         }
+                        val boardChange = if (rgbFeatures != null) {
+                            previousBoardFeatures?.let { boardChangeDetector.detect(it, rgbFeatures) }
+                        } else {
+                            previousBoardFeatures = null
+                            null
+                        }
+                        previousBoardFeatures = rgbFeatures
                         val message = if (detection != null && occupancy != null && sideHints != null) {
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
                             }
                             val lightHints = sideHints.count { it.candidate == PieceSideCandidate.LIGHT_SIDE }
                             val darkHints = sideHints.count { it.candidate == PieceSideCandidate.DARK_SIDE }
-                            "Доска %.0f%%; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints"
+                            val changedSquares = boardChange?.changedSquares?.size ?: 0
+                            "Доска %.0f%%; занято: $possiblePieces; светл.: $lightHints, тёмн.: $darkHints; изменений: $changedSquares"
                                 .format(detection.confidence * 100.0)
                         } else {
                             "Ищу шахматную доску… Кадры обрабатываются локально."
