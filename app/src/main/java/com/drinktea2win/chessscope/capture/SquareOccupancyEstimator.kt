@@ -2,7 +2,6 @@ package com.drinktea2win.chessscope.capture
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sqrt
 
 enum class SquareOccupancy {
     LIKELY_EMPTY,
