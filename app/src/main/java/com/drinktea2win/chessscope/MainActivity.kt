@@ -1,6 +1,9 @@
 package com.drinktea2win.chessscope
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -22,6 +25,7 @@ import com.drinktea2win.chessscope.engine.SearchStage
 import com.drinktea2win.chessscope.engine.StockfishInstaller
 import com.drinktea2win.chessscope.engine.UciEngine
 import com.drinktea2win.chessscope.ui.ChessBoardView
+import com.drinktea2win.chessscope.overlay.OverlayPanelService
 
 class MainActivity : Activity() {
     private var engine: UciEngine? = null
@@ -51,6 +55,10 @@ class MainActivity : Activity() {
     private lateinit var analyzeButton: Button
     private lateinit var startButton: Button
     private lateinit var modeButtons: List<Button>
+
+    companion object {
+        private const val REQUEST_OVERLAY_PERMISSION = 4102
+    }
 
     private val startFen =
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -84,6 +92,12 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(8))
         }
         root.addView(engineStatus, matchWrap())
+
+        val overlayButton = Button(this).apply {
+            text = "Открыть плавающую панель"
+            setOnClickListener { openOverlayPanel() }
+        }
+        root.addView(overlayButton, matchWrap())
 
         startButton = Button(this).apply {
             text = "Подключить Stockfish"
@@ -220,6 +234,35 @@ class MainActivity : Activity() {
 
         setContentView(scroll)
         boardView.setFen(startFen)
+    }
+
+    private fun openOverlayPanel() {
+        if (Settings.canDrawOverlays(this)) {
+            startService(Intent(this, OverlayPanelService::class.java))
+            return
+        }
+
+        val permissionIntent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        startActivityForResult(permissionIntent, REQUEST_OVERLAY_PERMISSION)
+    }
+
+    @Deprecated("The system permission screen returns through the activity result.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_OVERLAY_PERMISSION) {
+            if (Settings.canDrawOverlays(this)) {
+                startService(Intent(this, OverlayPanelService::class.java))
+            } else {
+                Toast.makeText(
+                    this,
+                    "Разрешение на отображение поверх окон не выдано",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun startEngine() {
