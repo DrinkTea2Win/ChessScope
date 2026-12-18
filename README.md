@@ -12,6 +12,8 @@ ChessScope is an Android application for offline chess analysis and training, po
 - Queued replacement searches so a new board position is not sent while the previous UCI search is still stopping.
 - Engine asset installer with Android ABI selection.
 - Evaluation display normalized to White's perspective.
+- MultiPV parsing and display for up to 10 candidate lines.
+- Pre-connection controls for engine Threads, Hash memory, and number of candidate variations.
 - Unit tests for FEN validation and analysis planning.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
 
@@ -27,13 +29,17 @@ For example: `app/src/main/assets/stockfish/arm64-v8a/stockfish`.
 
 The app currently reports a clear missing-binary error if this asset is absent. The UCI adapter is connected to the screen, but it cannot calculate moves until a compatible executable is packaged.
 
+Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/128/256/512 MB), and the number of candidate lines (1/2/3/5/10). The requested thread count is capped by the device's available processors.
+
 ## Not implemented yet
 
 - Automatic board recognition from screenshots or camera images.
 - Screen capture and floating overlay.
 - Interactive move input on the board.
 - Move-quality labels (brilliant, good, inaccuracy, mistake, blunder).
-- User controls for Threads, Hash, and number of principal variations.
+- Persistent storage for engine preferences.
+- Interactive legal move entry and move history.
+- Move arrows and move-quality classification.
 
 ## Build and test
 
