@@ -41,6 +41,7 @@ class ScreenCaptureService : Service() {
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private val pieceSideEstimator = PieceSideEstimator()
     private val boardOrientationEstimator = BoardOrientationEstimator()
+    private val boardOrientationTracker = BoardOrientationTracker()
     private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
@@ -127,7 +128,13 @@ class ScreenCaptureService : Service() {
                         } else {
                             null
                         }
-                        val orientation = sideHints?.let { boardOrientationEstimator.estimate(it) }
+                        val orientationEstimate = sideHints?.let { boardOrientationEstimator.estimate(it) }
+                        val orientation = if (orientationEstimate != null) {
+                            boardOrientationTracker.update(orientationEstimate)
+                        } else {
+                            boardOrientationTracker.reset()
+                            null
+                        }
                         val boardChange = if (rgbFeatures != null) {
                             boardChangeTracker.update(rgbFeatures)
                         } else {
