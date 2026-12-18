@@ -5,6 +5,7 @@ ChessScope is an Android application for offline chess analysis and training, po
 ## Implemented foundation
 
 - Kotlin Android application scaffold.
+- User-started, draggable floating overlay panel with an explicit Android overlay-permission flow. The panel is visibly labeled and does not capture screen content yet.
 - FEN-driven chessboard view with Unicode chess pieces.
 - Manual FEN entry, syntax validation, and board preview.
 - Three analysis modes: Fast, Fast + Deep, and Deep.
@@ -36,7 +37,8 @@ Before connecting the engine, users can select Threads (1/2/4), Hash memory (64/
 ## Not implemented yet
 
 - Automatic board recognition from screenshots or camera images.
-- Screen capture and floating overlay.
+- Screen capture with MediaProjection and explicit per-session user consent.
+- Connecting overlay controls to live analysis output.
 - Interactive move input on the board.
 - Move-quality labels (brilliant, good, inaccuracy, mistake, blunder).
 - Persistent storage for engine preferences.
@@ -60,7 +62,8 @@ Locally, open the project in Android Studio and sync Gradle. A Gradle wrapper ha
 - Keep the engine process alive between position updates.
 - Stop obsolete searches before analyzing a new position.
 - Use conservative search budgets on lower-end devices.
-- Intended for offline analysis, training, and reviewing games, not concealed assistance in live online games against other people.
+- The overlay is user-started and visibly labeled; use it during a game only when everyone involved has agreed.
+- Intended for offline analysis, training, and reviewing games.
 
 ## License
 
