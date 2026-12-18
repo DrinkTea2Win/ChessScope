@@ -38,4 +38,36 @@ class BoardRegionDetectorTest {
 
         assertNull(BoardRegionDetector().detect(grid))
     }
+
+    @Test
+    fun rejectsAlternatingVerticalStripesWithoutCheckerPattern() {
+        val columns = 64
+        val rows = 64
+        val pixels = IntArray(columns * rows) { index ->
+            val x = index % columns
+            if (x in 16 until 48 && ((x - 16) / 4) % 2 == 0) 210 else 35
+        }
+        val grid = LumaGrid(1080, 1920, columns, rows, pixels)
+
+        assertNull(BoardRegionDetector().detect(grid))
+    }
+
+    @Test
+    fun toleratesSmallPixelNoiseInsideCheckerboardCells() {
+        val columns = 64
+        val rows = 64
+        val pixels = IntArray(columns * rows) { 90 }
+        for (y in 12 until 44) {
+            for (x in 16 until 48) {
+                val file = (x - 16) / 4
+                val rank = (y - 12) / 4
+                val base = if ((file + rank) % 2 == 0) 210 else 35
+                pixels[y * columns + x] = if (x % 4 == 0 && y % 4 == 0) 255 else base
+            }
+        }
+        val grid = LumaGrid(1080, 1920, columns, rows, pixels)
+
+        assertNotNull(BoardRegionDetector().detect(grid))
+    }
+
 }
