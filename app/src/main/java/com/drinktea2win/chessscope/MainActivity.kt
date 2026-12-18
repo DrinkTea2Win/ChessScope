@@ -381,7 +381,7 @@ class MainActivity : Activity() {
         if (pvSteps.isEmpty()) return
         val step = pvSteps[pvIndex]
         boardView.setFen(step.fen)
-        val moveNumber = (analyzedFen.split(" ").getOrNull(5)?.toIntOrNull() ?: 1) + (pvIndex / 2)
+        val moveNumber = (analyzedFen.split(" ").getOrNull(5)?.toIntOrNull() ?: 1) + ((pvIndex - 1).coerceAtLeast(0) / 2)
         val side = if (pvIndex % 2 == 1) "Белые" else "Чёрные"
         val moveText = step.move?.let { "Последний ход: $side $it" } ?: "Начальная позиция"
         pvStatus.text = "$moveText\nПозиция $pvIndex из ${pvSteps.lastIndex} | номер хода $moveNumber"
@@ -396,6 +396,11 @@ class MainActivity : Activity() {
             is FenValidator.Result.Valid -> {
                 fenInput.setText(result.normalizedFen)
                 boardView.setFen(result.normalizedFen)
+                pvSteps = emptyList()
+                pvStatus.text = "Позиция изменена. Запустите анализ для просмотра продолжения."
+                previousPvButton.isEnabled = false
+                nextPvButton.isEnabled = false
+                pvLineButton.isEnabled = false
             }
             is FenValidator.Result.Invalid ->
                 Toast.makeText(this, result.reason, Toast.LENGTH_LONG).show()
