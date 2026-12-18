@@ -40,8 +40,7 @@ class ScreenCaptureService : Service() {
     private val occupancyEstimator = SquareOccupancyEstimator()
     private val rgbFeatureExtractor = RgbSquareFeatureExtractor()
     private val pieceSideEstimator = PieceSideEstimator()
-    private val boardChangeDetector = BoardChangeDetector()
-    private var previousBoardFeatures: List<RgbSquareFeature>? = null
+    private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -127,12 +126,11 @@ class ScreenCaptureService : Service() {
                             null
                         }
                         val boardChange = if (rgbFeatures != null) {
-                            previousBoardFeatures?.let { boardChangeDetector.detect(it, rgbFeatures) }
+                            boardChangeTracker.update(rgbFeatures)
                         } else {
-                            previousBoardFeatures = null
+                            boardChangeTracker.reset()
                             null
                         }
-                        previousBoardFeatures = rgbFeatures
                         val message = if (detection != null && occupancy != null && sideHints != null) {
                             val possiblePieces = occupancy.count {
                                 it.occupancy == SquareOccupancy.LIKELY_OCCUPIED
