@@ -3,12 +3,12 @@ package com.drinktea2win.chessscope.capture
 /**
  * Maps screen-relative board cells to chess coordinates.
  *
- * The input file/rank indices are always measured from the captured image's
- * top-left corner. Orientation determines which player is shown at the bottom.
+ * Input indices are measured from the captured image's top-left corner.
+ * Orientation describes whether White's first rank is at the bottom or top.
  */
 enum class BoardOrientation {
     WHITE_AT_BOTTOM,
-    BLACK_AT_BOTTOM
+    WHITE_AT_TOP
 }
 
 data class ChessSquare(val file: Char, val rank: Int) {
@@ -24,6 +24,8 @@ object BoardCoordinateMapper {
     /**
      * Converts a cell index (0..7, top-left origin) into algebraic notation.
      * Returns null for indices outside the 8x8 board.
+     *
+     * Rotating the board reverses both axes: files A-H and ranks 1-8.
      */
     fun toChessSquare(
         screenFile: Int,
@@ -35,7 +37,7 @@ object BoardCoordinateMapper {
         return when (orientation) {
             BoardOrientation.WHITE_AT_BOTTOM ->
                 ChessSquare(('a'.code + screenFile).toChar(), 8 - screenRank)
-            BoardOrientation.BLACK_AT_BOTTOM ->
+            BoardOrientation.WHITE_AT_TOP ->
                 ChessSquare(('h'.code - screenFile).toChar(), screenRank + 1)
         }
     }
