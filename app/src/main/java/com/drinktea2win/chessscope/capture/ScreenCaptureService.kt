@@ -48,6 +48,7 @@ class ScreenCaptureService : Service() {
     private val coordinateLabelEstimator = BoardCoordinateLabelEstimator()
     private var ocrInFlight = false
     private var lastOcrAt = 0L
+    private var confirmedOcrOrientation: BoardOrientation? = null
     private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
@@ -135,10 +136,13 @@ class ScreenCaptureService : Service() {
                             null
                         }
                         val orientationEstimate = sideHints?.let { boardOrientationEstimator.estimate(it) }
-                        val sideOrientation = if (orientationEstimate != null) {
-                            sideOrientationTracker.update(orientationEstimate)
-                        } else null
-                        val ocrOrientation = if (detection != null && !ocrInFlight &&
+                        val sideOrientation = sideOrientationTracker.update(orientationEstimate)
+                        if (detection == null) {
+                            sideOrientationTracker.reset()
+                            ocrOrientationTracker.reset()
+                            confirmedOcrOrientation = null
+                        }
+                        if (detection != null && !ocrInFlight &&
                             now - lastOcrAt >= OCR_INTERVAL_MS
                         ) {
                             val bitmap = frame.toRgbaBitmap()
@@ -170,18 +174,13 @@ class ScreenCaptureService : Service() {
                                                         )
                                                     }
                                                 )
-                                                if (stable != null) {
-                                                    updateCaptureNotification(
-                                                        "Координаты распознаны: " +
-                                                            if (stable == BoardOrientation.WHITE_AT_TOP) "белые сверху" else "белые снизу"
-                                                    )
-                                                }
+                                                if (stable != null) confirmedOcrOrientation = stable
                                             }
                                         }
                                     }
-                            } else null
-                        } else null
-                        val orientation = ocrOrientation ?: sideOrientation
+                            }
+                        }
+                        val orientation = confirmedOcrOrientation ?: sideOrientation
                         val boardChange = if (rgbFeatures != null) {
                             boardChangeTracker.update(rgbFeatures)
                         } else {
