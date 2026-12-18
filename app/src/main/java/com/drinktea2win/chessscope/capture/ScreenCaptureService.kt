@@ -32,6 +32,7 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
+    private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -100,7 +101,7 @@ class ScreenCaptureService : Service() {
         val activeProjection = projection ?: return
         activeProjection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                stopCapture()
+                stopCapture(stopProjection = false)
             }
         }, Handler(mainLooper))
 
@@ -145,31 +146,38 @@ class ScreenCaptureService : Service() {
             .build()
     }
 
-    private fun stopCapture() {
+    private fun stopCapture(stopProjection: Boolean = true) {
+        if (stopping) return
+        stopping = true
+
+        val activeProjection = projection
+        projection = null
+        releaseCaptureResources()
+        if (stopProjection) runCatching { activeProjection?.stop() }
+
+        stopForeground(true)
+        stopSelf()
+    }
+
+    private fun releaseCaptureResources() {
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { imageReader?.close() }
         imageReader = null
-        runCatching { projection?.stop() }
-        projection = null
         workerThread?.quitSafely()
         workerThread = null
         workerHandler = null
-        stopForeground(true)
-        stopSelf()
     }
 
     override fun onDestroy() {
-        runCatching { virtualDisplay?.release() }
-        runCatching { imageReader?.close() }
-        runCatching { projection?.stop() }
-        workerThread?.quitSafely()
-        virtualDisplay = null
-        imageReader = null
-        projection = null
-        workerThread = null
-        workerHandler = null
+        if (!stopping) {
+            stopping = true
+            val activeProjection = projection
+            projection = null
+            releaseCaptureResources()
+            runCatching { activeProjection?.stop() }
+        }
         super.onDestroy()
     }
 
