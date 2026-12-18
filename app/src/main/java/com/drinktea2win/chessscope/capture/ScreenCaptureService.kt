@@ -49,6 +49,9 @@ class ScreenCaptureService : Service() {
     private var ocrInFlight = false
     private var lastOcrAt = 0L
     private var confirmedOcrOrientation: BoardOrientation? = null
+    private val ocrLifecycleLock = Any()
+    private var ocrCloseRequested = false
+    private var ocrClosed = false
     private val boardChangeTracker = BoardChangeTracker()
     private var lastDetectionAt = 0L
 
@@ -147,20 +150,38 @@ class ScreenCaptureService : Service() {
                         ) {
                             val bitmap = frame.toRgbaBitmap()
                             if (bitmap != null) {
-                                ocrInFlight = true
-                                lastOcrAt = now
                                 val callbackHandler = workerHandler
-                                coordinateOcr.recognize(bitmap, detection.region)
-                                    .addOnCompleteListener { task ->
-                                        val labels = if (task.isSuccessful) {
-                                            runCatching { task.result }.getOrDefault(emptyList())
+                                val task = synchronized(ocrLifecycleLock) {
+                                    if (ocrCloseRequested || ocrClosed) {
+                                        null
+                                    } else {
+                                        ocrInFlight = true
+                                        lastOcrAt = now
+                                        runCatching {
+                                            coordinateOcr.recognize(bitmap, detection.region)
+                                        }.getOrNull()
+                                    }
+                                }
+                                if (task == null) {
+                                    bitmap.recycle()
+                                    synchronized(ocrLifecycleLock) {
+                                        ocrInFlight = false
+                                        closeOcrIfIdleLocked()
+                                    }
+                                } else {
+                                    task.addOnCompleteListener { completed ->
+                                        val labels = if (completed.isSuccessful) {
+                                            runCatching { completed.result }.getOrDefault(emptyList())
                                         } else {
                                             emptyList()
                                         }
                                         val detectedOrientation = coordinateLabelEstimator.estimate(labels)
                                         bitmap.recycle()
                                         callbackHandler?.post {
-                                            ocrInFlight = false
+                                            synchronized(ocrLifecycleLock) {
+                                                ocrInFlight = false
+                                                closeOcrIfIdleLocked()
+                                            }
                                             if (!stopping) {
                                                 val stable = ocrOrientationTracker.update(
                                                     detectedOrientation?.let {
@@ -178,6 +199,7 @@ class ScreenCaptureService : Service() {
                                             }
                                         }
                                     }
+                                }
                             }
                         }
                         val orientation = confirmedOcrOrientation ?: sideOrientation
@@ -234,25 +256,56 @@ class ScreenCaptureService : Service() {
         if (virtualDisplay == null) stopCapture()
     }
 
-    private fun android.media.Image.toRgbaBitmap(): Bitmap? {
-        if (planes.isEmpty() || width <= 0 || height <= 0) return null
+    /**
+     * Builds a bounded-size bitmap for OCR. Sampling is performed directly from
+     * the Image plane so large displays do not require a full-resolution copy.
+     * BoardRegion uses normalized coordinates, so it remains valid after scaling.
+     */
+    private fun android.media.Image.toRgbaBitmap(maxDimension: Int = MAX_OCR_BITMAP_DIMENSION): Bitmap? {
+        if (planes.isEmpty() || width <= 0 || height <= 0 || maxDimension <= 0) return null
         val plane = planes[0]
         if (plane.pixelStride < 4 || plane.rowStride <= 0) return null
+
+        val scale = minOf(1.0, maxDimension.toDouble() / maxOf(width, height))
+        val targetWidth = (width * scale).toInt().coerceAtLeast(1)
+        val targetHeight = (height * scale).toInt().coerceAtLeast(1)
+        val pixelCount = targetWidth.toLong() * targetHeight.toLong()
+        if (pixelCount <= 0L || pixelCount > MAX_OCR_BITMAP_PIXELS) return null
+
         val buffer = plane.buffer
-        val pixels = IntArray(width * height)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                val offset = y * plane.rowStride + x * plane.pixelStride
-                if (offset < 0 || offset + 2 >= buffer.limit()) return null
-                val red = buffer.get(offset).toInt() and 0xff
-                val green = buffer.get(offset + 1).toInt() and 0xff
-                val blue = buffer.get(offset + 2).toInt() and 0xff
-                val alpha = if (plane.pixelStride >= 4) buffer.get(offset + 3).toInt() and 0xff else 0xff
-                pixels[y * width + x] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
+        val baseOffset = buffer.position().toLong()
+        val limit = buffer.limit().toLong()
+        val pixels = IntArray(pixelCount.toInt())
+
+        for (targetY in 0 until targetHeight) {
+            val sourceY = (targetY.toLong() * height / targetHeight).toInt()
+            for (targetX in 0 until targetWidth) {
+                val sourceX = (targetX.toLong() * width / targetWidth).toInt()
+                val offset = baseOffset +
+                    sourceY.toLong() * plane.rowStride.toLong() +
+                    sourceX.toLong() * plane.pixelStride.toLong()
+                if (offset < baseOffset || offset + 3L >= limit) return null
+
+                val index = targetY * targetWidth + targetX
+                val red = buffer.get(offset.toInt()).toInt() and 0xff
+                val green = buffer.get((offset + 1L).toInt()).toInt() and 0xff
+                val blue = buffer.get((offset + 2L).toInt()).toInt() and 0xff
+                val alpha = buffer.get((offset + 3L).toInt()).toInt() and 0xff
+                pixels[index] = (alpha shl 24) or (red shl 16) or (green shl 8) or blue
             }
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-            it.setPixels(pixels, 0, width, 0, 0, width, height)
+
+        return runCatching {
+            Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888).also {
+                it.setPixels(pixels, 0, targetWidth, 0, 0, targetWidth, targetHeight)
+            }
+        }.getOrNull()
+    }
+
+    private fun closeOcrIfIdleLocked() {
+        if (ocrCloseRequested && !ocrInFlight && !ocrClosed) {
+            runCatching { coordinateOcr.close() }
+            ocrClosed = true
         }
     }
 
@@ -310,7 +363,10 @@ class ScreenCaptureService : Service() {
         runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { imageReader?.close() }
         imageReader = null
-        runCatching { coordinateOcr.close() }
+        synchronized(ocrLifecycleLock) {
+            ocrCloseRequested = true
+            closeOcrIfIdleLocked()
+        }
         workerThread?.quitSafely()
         workerThread = null
         workerHandler = null
@@ -337,5 +393,7 @@ class ScreenCaptureService : Service() {
         private const val NOTIFICATION_ID = 4201
         private const val MIN_BOARD_CONFIDENCE = 0.30
         private const val OCR_INTERVAL_MS = 2_500L
+        private const val MAX_OCR_BITMAP_DIMENSION = 800
+        private const val MAX_OCR_BITMAP_PIXELS = 640_000L
     }
 }
