@@ -19,7 +19,6 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.WindowManager
-import com.drinktea2win.chessscope.R
 
 /**
  * Explicitly user-consented screen capture.
@@ -157,7 +156,7 @@ class ScreenCaptureService : Service() {
         workerThread?.quitSafely()
         workerThread = null
         workerHandler = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopForeground(true)
         stopSelf()
     }
 
