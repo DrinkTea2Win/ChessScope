@@ -73,4 +73,28 @@ class OcrBitmapPlanTest {
         assertNull(OcrBitmapPlan.readArgb(buffer, 0))
     }
 
+    @Test
+    fun rejectsOverflowingAndOutOfRangePlaneOffsets() {
+        assertNull(
+            OcrBitmapPlan.byteOffset(
+                baseOffset = 4,
+                y = Int.MAX_VALUE,
+                rowStride = Int.MAX_VALUE,
+                x = 1,
+                pixelStride = 4,
+                bufferLimit = Int.MAX_VALUE
+            )
+        )
+        assertNull(
+            OcrBitmapPlan.byteOffset(
+                baseOffset = 20,
+                y = 0,
+                rowStride = 16,
+                x = 0,
+                pixelStride = 4,
+                bufferLimit = 20
+            )
+        )
+    }
+
 }
