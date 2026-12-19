@@ -23,22 +23,25 @@ data class SquareImageTensorBatch(
     val width: Int,
     val height: Int,
     val layout: ImageTensorLayout,
+    val channels: Int,
     val screenCoordinates: List<Pair<Int, Int>>,
     val values: FloatArray
 ) {
     init {
         require(batchSize == 64)
         require(width > 0 && height > 0)
+        require(channels in 1..3)
         require(screenCoordinates.size == batchSize)
         require(screenCoordinates.toSet().size == batchSize)
         require(screenCoordinates.all { (file, rank) -> file in 0..7 && rank in 0..7 })
-        require(values.size.toLong() == batchSize.toLong() * width * height * 3L)
+        require(values.size.toLong() == batchSize.toLong() * width * height * channels)
     }
 
     companion object {
         fun from(
             tensors: List<SquareImageTensor>,
-            layout: ImageTensorLayout = ImageTensorLayout.NHWC
+            layout: ImageTensorLayout = ImageTensorLayout.NHWC,
+            grayscale: Boolean = false
         ): SquareImageTensorBatch? {
             if (tensors.size != 64) return null
             val first = tensors.first()
@@ -49,7 +52,8 @@ data class SquareImageTensorBatch(
                 compareBy<SquareImageTensor> { it.rank }.thenBy { it.file }
             )
             val pixelsPerSquare = first.width.toLong() * first.height
-            val totalValues = pixelsPerSquare * 3L * 64L
+            val channels = if (grayscale) 1 else 3
+            val totalValues = pixelsPerSquare * channels.toLong() * 64L
             if (totalValues > Int.MAX_VALUE) return null
             val output = FloatArray(totalValues.toInt())
 
@@ -57,14 +61,32 @@ data class SquareImageTensorBatch(
             for (tensor in ordered) {
                 when (layout) {
                     ImageTensorLayout.NHWC -> {
-                        tensor.rgb.copyInto(output, target)
-                        target += tensor.rgb.size
+                        if (grayscale) {
+                            for (pixel in 0 until pixelsPerSquare.toInt()) {
+                                val offset = pixel * 3
+                                output[target++] = 0.299f * tensor.rgb[offset] +
+                                    0.587f * tensor.rgb[offset + 1] +
+                                    0.114f * tensor.rgb[offset + 2]
+                            }
+                        } else {
+                            tensor.rgb.copyInto(output, target)
+                            target += tensor.rgb.size
+                        }
                     }
                     ImageTensorLayout.NCHW -> {
                         val planeSize = first.width * first.height
-                        for (channel in 0..2) {
+                        if (grayscale) {
                             for (pixel in 0 until planeSize) {
-                                output[target++] = tensor.rgb[pixel * 3 + channel]
+                                val offset = pixel * 3
+                                output[target++] = 0.299f * tensor.rgb[offset] +
+                                    0.587f * tensor.rgb[offset + 1] +
+                                    0.114f * tensor.rgb[offset + 2]
+                            }
+                        } else {
+                            for (channel in 0..2) {
+                                for (pixel in 0 until planeSize) {
+                                    output[target++] = tensor.rgb[pixel * 3 + channel]
+                                }
                             }
                         }
                     }
@@ -76,6 +98,7 @@ data class SquareImageTensorBatch(
                 width = first.width,
                 height = first.height,
                 layout = layout,
+                channels = channels,
                 screenCoordinates = ordered.map { it.file to it.rank },
                 values = output
             )
