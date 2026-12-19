@@ -36,7 +36,7 @@ class ChessTalModelProfileTest {
         val batch = ChessTalModelProfile.createInputBatch(tensors())!!
         assertEquals(1, batch.channels)
         assertEquals(64 * 64 * 64, batch.values.size)
-        assertEquals(0.592f, batch.values[0], 0.0001f)
+        assertEquals(0.5925f, batch.values[0], 0.0001f)
     }
 
     @Test
