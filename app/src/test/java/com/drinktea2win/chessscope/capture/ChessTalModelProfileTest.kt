@@ -32,6 +32,13 @@ class ChessTalModelProfileTest {
     }
 
     @Test
+    fun createsExtractorWithModelPatchDimensions() {
+        val extractor = ChessTalModelProfile.createExtractor()
+        assertEquals(64, extractor.outputWidth)
+        assertEquals(64, extractor.outputHeight)
+    }
+
+    @Test
     fun packsRgbPatchesIntoNormalizedGrayscaleInput() {
         val batch = ChessTalModelProfile.createInputBatch(tensors())!!
         assertEquals(1, batch.channels)
