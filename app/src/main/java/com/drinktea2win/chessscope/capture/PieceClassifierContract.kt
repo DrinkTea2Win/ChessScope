@@ -10,8 +10,8 @@ data class PieceClassifierModelSpec(
     val inputWidth: Int,
     val inputHeight: Int,
     val inputLayout: ImageTensorLayout,
-    val inputChannels: Int,
     val classOrder: List<PieceClass>,
+    val inputChannels: Int = 3,
     val inputMinimum: Float = 0f,
     val inputMaximum: Float = 1f
 ) {
