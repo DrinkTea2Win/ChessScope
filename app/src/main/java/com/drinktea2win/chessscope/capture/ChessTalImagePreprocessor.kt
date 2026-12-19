@@ -42,7 +42,9 @@ class ChessTalImagePreprocessor {
                 val sourceHeight = bottom - top
                 if (sourceWidth <= 0 || sourceHeight <= 0) return null
 
-                val gray = IntArray(sourceWidth * sourceHeight)
+                val sourcePixelCount = sourceWidth.toLong() * sourceHeight.toLong()
+                if (sourcePixelCount <= 0L || sourcePixelCount > Int.MAX_VALUE) return null
+                val gray = IntArray(sourcePixelCount.toInt())
                 for (y in 0 until sourceHeight) {
                     for (x in 0 until sourceWidth) {
                         val offset = OcrBitmapPlan.byteOffset(
@@ -89,8 +91,9 @@ class ChessTalImagePreprocessor {
             targetHeight: Int
         ): IntArray {
             require(sourceWidth >= targetWidth && sourceHeight >= targetHeight)
-            require(source.size == sourceWidth * sourceHeight)
-            val output = IntArray(targetWidth * targetHeight)
+            require(sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0)
+            require(source.size.toLong() == sourceWidth.toLong() * sourceHeight.toLong())
+            val output = IntArray(outputSize.toInt())
             for (ty in 0 until targetHeight) {
                 val y0 = ty.toDouble() * sourceHeight / targetHeight
                 val y1 = (ty + 1).toDouble() * sourceHeight / targetHeight
@@ -122,8 +125,12 @@ class ChessTalImagePreprocessor {
             targetWidth: Int,
             targetHeight: Int
         ): IntArray {
-            require(source.size == sourceWidth * sourceHeight)
-            val horizontal = DoubleArray(targetWidth * sourceHeight)
+            require(sourceWidth > 0 && sourceHeight > 0 && targetWidth > 0 && targetHeight > 0)
+            require(source.size.toLong() == sourceWidth.toLong() * sourceHeight.toLong())
+            val horizontalSize = targetWidth.toLong() * sourceHeight.toLong()
+            val outputSize = targetWidth.toLong() * targetHeight.toLong()
+            require(horizontalSize <= Int.MAX_VALUE && outputSize <= Int.MAX_VALUE)
+            val horizontal = DoubleArray(horizontalSize.toInt())
             val scaleX = sourceWidth.toDouble() / targetWidth
             for (y in 0 until sourceHeight) {
                 for (x in 0 until targetWidth) {
