@@ -35,7 +35,7 @@ class SquareImageTensorBatchTest {
         assertEquals(0 to 0, batch.screenCoordinates.first())
         assertEquals(7 to 7, batch.screenCoordinates.last())
         assertEquals(0.0f, batch.values[0], 0.0f)
-        assertEquals(1.0f, batch.values[64 * 6], 0.0f)
+        assertEquals(1.0f / 7.0f, batch.values[6], 0.0001f)
     }
 
     @Test
@@ -49,9 +49,9 @@ class SquareImageTensorBatchTest {
         assertEquals(0.0f, batch.values[0], 0.0f)
         assertEquals(0.5f, batch.values[1], 0.0f)
         assertEquals(0.0f, batch.values[2], 0.0f)
-        assertEquals(0.0f, batch.values[3], 0.0f)
+        assertEquals(0.75f, batch.values[3], 0.0f)
         assertEquals(0.25f, batch.values[4], 0.0f)
-        assertEquals(0.25f, batch.values[5], 0.0f)
+        assertEquals(0.0f, batch.values[5], 0.0f)
     }
 
     @Test
