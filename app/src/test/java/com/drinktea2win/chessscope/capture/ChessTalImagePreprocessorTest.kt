@@ -1,6 +1,7 @@
 package com.drinktea2win.chessscope.capture
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ChessTalImagePreprocessorTest {
