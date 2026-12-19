@@ -10,12 +10,14 @@ data class PieceClassifierModelSpec(
     val inputWidth: Int,
     val inputHeight: Int,
     val inputLayout: ImageTensorLayout,
+    val inputChannels: Int,
     val classOrder: List<PieceClass>,
     val inputMinimum: Float = 0f,
     val inputMaximum: Float = 1f
 ) {
     init {
         require(inputWidth > 0 && inputHeight > 0)
+        require(inputChannels in 1..3)
         require(classOrder.size == PieceClass.entries.size)
         require(classOrder.toSet().size == PieceClass.entries.size)
         require(classOrder.toSet() == PieceClass.entries.toSet())
@@ -28,6 +30,7 @@ data class PieceClassifierModelSpec(
             batch.width == inputWidth &&
             batch.height == inputHeight &&
             batch.layout == inputLayout &&
+            batch.channels == inputChannels &&
             batch.values.all { it.isFinite() && it in inputMinimum..inputMaximum }
 }
 
