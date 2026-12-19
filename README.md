@@ -27,6 +27,12 @@ ChessScope is an Android application for offline chess analysis and training, po
 - The detector now evaluates the exact maximum candidate side as well as its stepped search sizes, so a board that fills the complete width of the sampling grid is not skipped by the two-pixel search increment.
 - This validates the board-localization heuristic only. It does not prove that Android MediaProjection can capture Lichess on a physical device, and it does not recognize chess pieces or authorize engine use during live rated games.
 
+## Piece-classifier integration contract
+
+- A backend-neutral `PieceClassifier` interface now defines the future inference boundary: one output vector for each of the 64 square patches, preserving batch order.
+- `PieceClassifierModelSpec` declares input width/height, NHWC or NCHW layout, the exact 13-class label set, and the accepted input-value range. The runner rejects incompatible batches before inference and passes only complete model output to the conservative coordinate/confidence adapter.
+- This is contract and validation code only. There is still no bundled trained model, TensorFlow Lite/ONNX runtime, or actual image inference. The current default contract is not a claim about the format of any external model.
+
 ## Required before a real engine analysis
 
 Stockfish executable binaries are **not included yet**. Add a compatible, properly licensed Android build under:
