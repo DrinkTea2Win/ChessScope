@@ -45,8 +45,30 @@ object ChessTalModelProfile {
     }
 
     /**
+     * Creates the square extractor with the model's documented patch dimensions.
+     * This keeps the generic extractor's smaller default from silently producing
+     * an incompatible 32x32 input.
+     */
+    fun createExtractor(innerMargin: Double = 0.06): SquareImageTensorExtractor =
+        SquareImageTensorExtractor(
+            outputWidth = spec.inputWidth,
+            outputHeight = spec.inputHeight,
+            innerMargin = innerMargin
+        )
+
+    /** Extracts and packs a board directly using this model profile's dimensions. */
+    fun createInputBatch(
+        grid: RgbGrid,
+        region: BoardRegion,
+        innerMargin: Double = 0.06
+    ): SquareImageTensorBatch? {
+        val tensors = createExtractor(innerMargin).extract(grid, region) ?: return null
+        return createInputBatch(tensors)
+    }
+
+    /**
      * Packs 64 already-resized RGB patches as a one-channel grayscale batch.
-     * The caller must use 64x64 patches and the model's documented preprocessing.
+     * The caller must use the model's documented patch dimensions.
      */
     fun createInputBatch(tensors: List<SquareImageTensor>): SquareImageTensorBatch? {
         if (tensors.size != 64 || tensors.any { it.width != 64 || it.height != 64 }) {
